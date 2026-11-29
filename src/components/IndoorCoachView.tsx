@@ -403,7 +403,8 @@ export const IndoorCoachView: React.FC<{ isDedicatedWorkspace?: boolean }> = () 
                 `Explain my indoor air scenario in ${telemetry.city}: ${roomType} (${roomAreaM2} m², ${ventilationAch} ACH, source: ${indoorSource}, purifier ${usingPurifier ? `ON at ${purifierCadr} m³/h` : 'OFF'}). Modeled indoor PM2.5 is ${modeledIndoorPm25 ?? 'unavailable'} µg/m³ vs outdoor ${ambientPm25 ?? 'unavailable'} µg/m³. Why is this ventilation & purifier action recommended right now?`
               )
             }
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+            aria-label="Explain indoor air strategy with BreatheWise AI"
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
           >
             <Bot className="w-3.5 h-3.5" />
             <span>Explain with AI</span>

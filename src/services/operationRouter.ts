@@ -35,12 +35,15 @@ export type OperationName =
   | 'optimize_day_routine'
   | 'assess_plan_robustness';
 
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonPrimitive[] | { [key: string]: JsonValue };
+
 export interface OperationEvidence {
   operationName: OperationName;
   description: string;
   engine: string;
-  parameters: Record<string, any>;
-  results: Record<string, any>;
+  parameters: Record<string, JsonValue>;
+  results: Record<string, JsonValue>;
   summary: string;
   assumptions: string[];
   sensitivityNote: string;
@@ -58,7 +61,7 @@ export interface OrchestrationResult {
  */
 function runCommuteOperation(q: string, pm: number, city: string): { evidence: OperationEvidence; narrative: string } {
   let distanceKm = 14;
-  const distMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:km|k\.m\.|kilometers|kilometres)/);
+  const distMatch = q.match(/(?:^|[^\w.-])(\d+(?:\.\d+)?)[\s-]*(?:km|k\.m\.|kilometers|kilometres)\b/);
   if (distMatch && Number(distMatch[1]) > 0 && Number(distMatch[1]) <= 150) {
     distanceKm = Number(distMatch[1]);
   }
@@ -128,26 +131,73 @@ function runCleanAirWindowOperation(telemetry: EnvironmentalTelemetry, pm: numbe
 }
 
 /**
+ * Helper to robustly classify physical activity type with exact word boundaries.
+ */
+export function classifyActivityFromQuery(q: string): ActivityType {
+  const text = q.toLowerCase();
+  if (/\b(walk|walking|stroll|strolling)\b/.test(text)) {
+    return 'light_walking';
+  }
+  if (/\b(cycl\w*|bike|biking|bicycle)\b/.test(text)) {
+    return 'cycling_commute';
+  }
+  if (/\b(cardio|intense|aerobic|hiit|crossfit)\b/.test(text)) {
+    return 'heavy_cardio';
+  }
+  if (/\b(desk|office|workstation|sedentary|seated)\b/.test(text)) {
+    return 'desk_office';
+  }
+  if (/\b(sleep|sleeping|nap|resting|rest)\b/.test(text)) {
+    return 'resting_sleep';
+  }
+  return 'outdoor_running';
+}
+
+/**
+ * Helper to robustly parse duration in minutes with unit, compound, hyphenated, and word boundaries.
+ * Prevents false matches from substrings (e.g., 'hourly', 'three friends') and rejects negative/zero values.
+ */
+export function parseDurationMinutesFromQuery(q: string, defaultMinutes = 45): number {
+  const text = (q || '').toLowerCase();
+
+  // 1. Check compound durations first (e.g., "1 hour 30 minutes", "1 hr and 15 mins", "2h 30m")
+  const compound = text.match(
+    /(?:^|[^\w.-])(-?\d+(?:\.\d+)?)[\s-]*(hours?|hrs?|h)\b[\s,]*(?:and\s+)?(-?\d+(?:\.\d+)?)[\s-]*(minutes?|mins?|m)\b/
+  );
+  if (compound) {
+    const hVal = Number(compound[1]);
+    const mVal = Number(compound[3]);
+    if (!Number.isFinite(hVal) || !Number.isFinite(mVal) || hVal <= 0 || mVal < 0) {
+      return defaultMinutes;
+    }
+    return Math.min(720, Math.max(1, Math.round(hVal * 60 + mVal)));
+  }
+
+  // 2. Check single duration with space or hyphen (e.g., "30-minute walk", "1.5 hours", "45 seconds")
+  const match = text.match(
+    /(?:^|[^\w.-])(-?\d+(?:\.\d+)?)[\s-]*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/
+  );
+  if (!match) return defaultMinutes;
+
+  const val = Number(match[1]);
+  if (!Number.isFinite(val) || val <= 0) return defaultMinutes;
+
+  const unit = match[2];
+  if (unit.startsWith('h')) {
+    return Math.min(720, Math.max(1, Math.round(val * 60)));
+  }
+  if (unit.startsWith('s')) {
+    return Math.min(720, Math.max(1, Math.round(val / 60)));
+  }
+  return Math.min(720, Math.max(1, Math.round(val)));
+}
+
+/**
  * Executes inhaled dose calculation with validated parameters.
  */
 function runExposureOperation(q: string, pm: number, city: string): { evidence: OperationEvidence; narrative: string } {
-  let activity: ActivityType = 'outdoor_running';
-  if (q.includes('walk')) activity = 'light_walking';
-  else if (q.includes('cycle') || q.includes('cycling')) activity = 'cycling_commute';
-  else if (q.includes('cardio') || q.includes('intense')) activity = 'heavy_cardio';
-  else if (q.includes('desk') || q.includes('office')) activity = 'desk_office';
-  else if (q.includes('sleep') || q.includes('rest')) activity = 'resting_sleep';
-
-  let durationMin = 45;
-  const durMatch = q.match(/(\d+)\s*(?:min|mins|minutes|hour|hours|hr|hrs)/);
-  if (durMatch) {
-    const val = Number(durMatch[1]);
-    if (q.includes('hour') || q.includes('hr')) {
-      durationMin = Math.min(720, val * 60);
-    } else if (val > 0 && val <= 720) {
-      durationMin = val;
-    }
-  }
+  const activity = classifyActivityFromQuery(q);
+  const durationMin = parseDurationMinutesFromQuery(q, 45);
 
   const unmasked = calculateInhaledDose(pm, durationMin, activity, 'none');
   const n95 = calculateInhaledDose(pm, durationMin, activity, 'n95');

@@ -724,7 +724,8 @@ export const InteractiveGlobe: React.FC<{
                             e.stopPropagation();
                             onExploreCity && onExploreCity(city.id);
                           }}
-                          className="text-[10px] bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] font-bold px-2 py-0.5 rounded-full cursor-pointer transition-colors"
+                          aria-label={`Open air intelligence dashboard for ${city.name}`}
+                          className="text-[10px] bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] font-bold px-2 py-0.5 rounded-full cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                           title="Open City Dashboard"
                         >
                           Open →
@@ -739,7 +740,8 @@ export const InteractiveGlobe: React.FC<{
                           e.stopPropagation();
                           setActivePinId('');
                         }}
-                        className="text-[#5A7896] hover:text-[#0F2C4C] text-xs px-1 rounded transition-colors cursor-pointer"
+                        aria-label={`Close details for ${city.name}`}
+                        className="text-[#5A7896] hover:text-[#0F2C4C] text-xs px-1 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                         title="Close popup"
                       >
                         ✕

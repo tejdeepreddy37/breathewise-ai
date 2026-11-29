@@ -3,13 +3,38 @@ name: CI & Deploy BreatheWise AI
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+      - name: Run scientific & security test suite
+        run: npm test
+      - name: Verify production frontend build
+        run: npm run build
+
   deploy-gemini-proxy:
+    needs: validate-and-test
+    if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       worker_url: ${{ steps.resolve_url.outputs.worker_url }}
@@ -33,16 +58,21 @@ jobs:
           DEPLOYMENT_URL: ${{ steps.deploy_worker.outputs.deployment-url }}
           FALLBACK_URL: ${{ vars.VITE_GEMINI_PROXY_URL }}
         run: |
-          if [ -n "$DEPLOYMENT_URL" ]; then
+          TRIMMED_DEP="${DEPLOYMENT_URL//[[:space:]]/}"
+          TRIMMED_FALLBACK="${FALLBACK_URL//[[:space:]]/}"
+          if [ -n "$TRIMMED_DEP" ]; then
             echo "worker_url=$DEPLOYMENT_URL" >> "$GITHUB_OUTPUT"
-          elif [ -n "$FALLBACK_URL" ]; then
+          elif [ -n "$TRIMMED_FALLBACK" ]; then
             echo "worker_url=$FALLBACK_URL" >> "$GITHUB_OUTPUT"
           else
             echo "worker_url=" >> "$GITHUB_OUTPUT"
           fi
 
-  verify-and-build:
-    needs: deploy-gemini-proxy
+  build-and-publish:
+    needs: [validate-and-test, deploy-gemini-proxy]
+    if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +81,37 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
+      - name: Verify production Worker URL is configured
+        env:
+          WORKER_URL: ${{ needs.deploy-gemini-proxy.outputs.worker_url || vars.VITE_GEMINI_PROXY_URL }}
+        run: |
+          node -e '
+            const rawUrl = process.env.WORKER_URL;
+            if (!rawUrl || typeof rawUrl !== "string") {
+              console.error("::error::Hosted Gemini Worker URL (VITE_GEMINI_PROXY_URL) is missing or empty.");
+              process.exit(1);
+            }
+            if (rawUrl !== rawUrl.trim() || /\s/.test(rawUrl)) {
+              console.error("::error::Hosted Gemini Worker URL contains leading, trailing, or embedded whitespace.");
+              process.exit(1);
+            }
+            let parsed;
+            try {
+              parsed = new URL(rawUrl);
+            } catch (err) {
+              console.error("::error::Hosted Gemini Worker URL is malformed: " + err.message);
+              process.exit(1);
+            }
+            if (parsed.protocol !== "https:") {
+              console.error("::error::Hosted Gemini Worker URL must use secure https: protocol (got " + parsed.protocol + ").");
+              process.exit(1);
+            }
+            if (!parsed.hostname || parsed.hostname === "localhost" || !parsed.hostname.includes(".")) {
+              console.error("::error::Hosted Gemini Worker URL has invalid production hostname: " + parsed.hostname);
+              process.exit(1);
+            }
+            console.log("Validated production Worker URL: " + parsed.origin);
+          '
       - name: Build production bundle
         env:
           VITE_GEMINI_PROXY_URL: ${{ needs.deploy-gemini-proxy.outputs.worker_url || vars.VITE_GEMINI_PROXY_URL }}

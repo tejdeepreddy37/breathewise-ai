@@ -27,6 +27,8 @@ export interface GroundedAiLivingPlan {
 export type AiResponseSource =
   | 'Gemini — hosted service'
   | 'Gemini — user API key'
+  | 'Safety guard — server triage'
+  | 'Safety guard — client triage'
   | 'Engine response — AI unavailable';
 
 export interface ChatMessage {

@@ -119,7 +119,8 @@ export const IndiaLocationPicker: React.FC = () => {
                   type="button"
                   onClick={handleUseGps}
                   disabled={isDetectingGps}
-                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#E6F4FA] hover:bg-[#D4ECFA] text-[#0369A1] border border-[#BAE0F5] text-[10px] font-bold transition-colors cursor-pointer"
+                  aria-label="Detect current location via device GPS"
+                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#E6F4FA] hover:bg-[#D4ECFA] text-[#0369A1] border border-[#BAE0F5] text-[10px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                 >
                   {isDetectingGps ? <Loader2 className="w-3 h-3 animate-spin" /> : <Navigation className="w-3 h-3" />}
                   <span>My Location</span>
@@ -127,7 +128,7 @@ export const IndiaLocationPicker: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1 rounded-full hover:bg-[#E2EFFA] text-[#5A7896] cursor-pointer"
+                  className="p-1 rounded-full hover:bg-[#E2EFFA] text-[#5A7896] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                   aria-label="Close location picker"
                 >
                   <X className="w-3.5 h-3.5" />

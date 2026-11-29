@@ -629,6 +629,50 @@ export function withTransformedPm25Profile(
   };
 }
 
+/**
+ * DAY TWIN THRESHOLD ARCHITECTURE & CLASSIFICATION RATIONALE:
+ *
+ * 1. AMBIENT AIR HEALTH BENCHMARK (Published Guideline):
+ *    - WHO_24H_PM25_BENCHMARK_UG_M3 = 15.0 µg/m³
+ *    - Source: World Health Organization (WHO) 2021 Global Air Quality Guidelines (24-hour mean limit).
+ *    - Quantity: Ambient particulate concentration (µg/m³).
+ *
+ * 2. PRACTICAL SIGNIFICANCE THRESHOLD (Product Engineering Heuristic):
+ *    - NEGLIGIBLE_EXPOSURE_SAVING_UG = 10.0 µg/day
+ *    - Quantity: Cumulative 24-hour inhaled PM2.5 mass (µg).
+ *    - Rationale: In clean ambient air (≤15 µg/m³), personal exposure is already low (~10–25 µg/day).
+ *      A schedule shift saving <10 µg represents minor absolute mass (comparable to domestic boiling or candle aerosol),
+ *      even if the mathematical relative percentage appears high. Identified as a product heuristic,
+ *      not a clinical disease-prevention cutoff.
+ *
+ * 3. TRANSIT MODE REPLACEMENT THRESHOLDS (Engineering Heuristics):
+ *    - MIN_COMMUTE_SAVING_CLEAN_AIR_UG = 5.0 µg
+ *    - MIN_COMMUTE_SAVING_POLLUTED_AIR_UG = 2.0 µg
+ *    - Quantity: Inhaled particulate mass saved during a single commute trip (µg).
+ *    - Rationale: Prevents recommending transit route disruption for negligible particulate savings
+ *      when ambient air is already clean.
+ *
+ * 4. NUMERICAL RESOLUTION FLOOR (Numerical Tolerance):
+ *    - MIN_ACTIONABLE_SAVING_UG = 1.0 µg
+ *    - Quantity: Mass delta (µg). Below 1.0 µg, changes are within modeled sensor/microenvironment error margins.
+ *
+ * 5. SEVERE SMOG THRESHOLD (Public Health High-Exertion Warning):
+ *    - SEVERE_SMOG_EXERCISE_THRESHOLD_UG_M3 = 120.0 µg/m³
+ *    - Source: CPCB NAQI "Very Poor" / "Severe" boundary for outdoor aerobic exertion.
+ */
+export const WHO_24H_PM25_BENCHMARK_UG_M3 = 15.0;
+export const NEGLIGIBLE_EXPOSURE_SAVING_UG = 10.0;
+export const MIN_COMMUTE_SAVING_CLEAN_AIR_UG = 5.0;
+export const MIN_COMMUTE_SAVING_POLLUTED_AIR_UG = 2.0;
+export const MIN_ACTIONABLE_SAVING_UG = 1.0;
+export const SEVERE_SMOG_EXERCISE_THRESHOLD_UG_M3 = 120.0;
+
+function formatHighPollutionExerciseCaveat(pm25: number): string {
+  return pm25 > SEVERE_SMOG_EXERCISE_THRESHOLD_UG_M3
+    ? ` Severe smog (>${Math.round(SEVERE_SMOG_EXERCISE_THRESHOLD_UG_M3)} µg/m³) persists — shift exercise indoors with HEPA or wear an N95.`
+    : '';
+}
+
 export function optimizeDayRoutine(
   inputActivities: DayActivity[],
   telemetry: EnvironmentalTelemetry,
@@ -733,12 +777,13 @@ export function optimizeDayRoutine(
     if (act.environment === 'outdoor') {
       const origEval = evaluateActivity(act, hourlyEnv).evaluated;
       if (!act.movable) {
+        const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
         decisions.push({
           activityId: act.id,
           activityTitle: act.title,
           changed: false,
           whatChanged: 'Kept at original time',
-          whyChanged: `Marked as fixed (${act.constraintNote}).`,
+          whyChanged: `Marked as fixed (${act.constraintNote}).${safetyCaveat}`,
           evidence: `Ambient PM2.5 averages ${origEval.averageAmbientPm25} µg/m³ (${origEval.inhaledUg} µg inhaled).`,
           exposureDeltaUg: 0,
           tradeOff: 'None — constraint preserved.',
@@ -800,12 +845,7 @@ export function optimizeDayRoutine(
         }
         working[i] = { ...act, startHour: bestStart, endHour: bestStart + dur };
         const newAvgPm = evaluateActivity(working[i], hourlyEnv).evaluated.averageAmbientPm25;
-
-        // Check WindowSafe / severe exertion safety rule
-        const safetyCaveat =
-          newAvgPm > 120
-            ? ' Severe smog (>120 µg/m³) persists — shift exercise indoors with HEPA or wear an N95.'
-            : '';
+        const safetyCaveat = formatHighPollutionExerciseCaveat(newAvgPm);
 
         decisions.push({
           activityId: act.id,
@@ -819,12 +859,13 @@ export function optimizeDayRoutine(
           uncertainty: 'Assumes planned activity intensity and diurnal model curve hold.',
         });
       } else {
+        const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
         decisions.push({
           activityId: act.id,
           activityTitle: act.title,
           changed: false,
           whatChanged: 'Kept at original time',
-          whyChanged: 'No feasible alternative slot within your constraints offered a meaningful (>1 µg) exposure drop.',
+          whyChanged: `No feasible alternative slot within your constraints offered a meaningful (>1 µg) exposure drop.${safetyCaveat}`,
           evidence: `Original slot (${origEval.averageAmbientPm25} µg/m³) is already near-optimal within [${formatHourShort(minH)}–${formatHourShort(maxH)}].`,
           exposureDeltaUg: 0,
           tradeOff: 'None.',
@@ -853,8 +894,11 @@ export function optimizeDayRoutine(
       const candidate: DayActivity = { ...act, commuteMode: 'ac_metro' };
       const metroEval = evaluateActivity(candidate, hourlyEnv).evaluated;
       const deltaUg = +(origEval.inhaledUg - metroEval.inhaledUg).toFixed(1);
+      const minCommuteSavingUg = origEval.averageAmbientPm25 <= WHO_24H_PM25_BENCHMARK_UG_M3
+        ? MIN_COMMUTE_SAVING_CLEAN_AIR_UG
+        : MIN_COMMUTE_SAVING_POLLUTED_AIR_UG;
 
-      if (deltaUg >= 1.0 && origEval.inhaledUg > 0 && deltaUg / origEval.inhaledUg >= 0.05) {
+      if (deltaUg >= minCommuteSavingUg && origEval.inhaledUg > 0 && deltaUg / origEval.inhaledUg >= 0.05) {
         working[i] = candidate;
         decisions.push({
           activityId: act.id,
@@ -864,8 +908,9 @@ export function optimizeDayRoutine(
           whyChanged: 'Avoids direct road-level tailpipe exhaust plume while keeping your exact departure window.',
           evidence: `Inhaled PM2.5 drops from ${origEval.inhaledUg} µg to ${metroEval.inhaledUg} µg (and saves ${+(origEval.carbonKg - metroEval.carbonKg).toFixed(2)} kg CO₂).`,
           exposureDeltaUg: deltaUg,
-          tradeOff: 'Includes ~10 min first/last-mile walking connection; assumes Metro corridor access.',
-          uncertainty: 'Infiltration factors (0.35–1.30×) are modeled corridor averages.',
+          tradeOff:
+            'Includes ~10 min first/last-mile walking connection; assumes rapid AC Metro corridor is locally available along your route (not verified from live transit schedules).',
+          uncertainty: 'Infiltration factors (0.32–1.30×) are modeled corridor averages.',
         });
       } else {
         decisions.push({
@@ -873,8 +918,8 @@ export function optimizeDayRoutine(
           activityTitle: act.title,
           changed: false,
           whatChanged: 'Commute unchanged',
-          whyChanged: 'Available transit alternatives did not demonstrate a reliable exposure benefit for this distance/pollution level.',
-          evidence: `Difference was <1 µg (${origEval.inhaledUg} µg vs ${metroEval.inhaledUg} µg).`,
+          whyChanged: 'Available transit alternatives did not demonstrate a practically meaningful exposure benefit for this distance/pollution level.',
+          evidence: `Absolute difference was ${deltaUg} µg (${origEval.inhaledUg} µg vs ${metroEval.inhaledUg} µg).`,
           exposureDeltaUg: 0,
           tradeOff: 'None.',
           uncertainty: 'Corridor infiltration averages.',
@@ -971,7 +1016,11 @@ export function optimizeDayRoutine(
     optimizedActivityTitle: optimizedSummary.perHourTitle[h] ?? 'Unscheduled',
   }));
 
-  const noMeaningfulImprovement = exposureSavedUg < 1.0;
+  const meanAmbientPm25 =
+    hourlyEnv.reduce((sum, p) => sum + p.pm25, 0) / Math.max(1, hourlyEnv.length);
+  const isCleanLowPollutionDay =
+    meanAmbientPm25 <= WHO_24H_PM25_BENCHMARK_UG_M3 && exposureSavedUg < NEGLIGIBLE_EXPOSURE_SAVING_UG;
+  const noMeaningfulImprovement = exposureSavedUg < MIN_ACTIONABLE_SAVING_UG || isCleanLowPollutionDay;
 
   return {
     hasValidData: true,
@@ -980,7 +1029,9 @@ export function optimizeDayRoutine(
       ? 'Using Calibrated Offline Diurnal Baseline (simulated regional curve, not live physical sensors).'
       : 'Derived from Open-Meteo / CAMS Global 0.4° (~45 km) atmospheric model (interpolated to hourly), not local ground-station sensors.',
     noMeaningfulImprovement,
-    zeroImprovementReason: noMeaningfulImprovement
+    zeroImprovementReason: isCleanLowPollutionDay
+      ? `Ambient PM2.5 averages ${meanAmbientPm25.toFixed(1)} µg/m³ (meeting the ≤15 µg/m³ WHO 24h benchmark). The ${exposureSavedUg} µg/day absolute reduction is an engineering heuristic treated as practically negligible despite relative percentage shifts.`
+      : noMeaningfulImprovement
       ? 'Ambient PM2.5 is already low or fixed constraints prevent a >1 µg reduction today.'
       : null,
     cleanAirWindow,

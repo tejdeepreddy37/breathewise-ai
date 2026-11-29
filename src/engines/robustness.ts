@@ -70,6 +70,8 @@ export interface RobustnessAnalysisResult {
   worstCaseLossToleranceUg: number;
   allConstraintsValid: boolean;
   categorySummary: RobustnessCategorySummary;
+  familyWeightedScore: number; // Equal-weighted mean pass rate across independent stress families (0..1)
+  independentFamiliesPassed: number;
   correlationDisclosure: string;
   scenarios: EvaluatedRobustnessScenario[];
 }
@@ -197,6 +199,8 @@ export function evaluateDayTwinRobustness(
         shape: { wins: 0, total: 0 },
         combined: { wins: 0, total: 0 },
       },
+      familyWeightedScore: 0,
+      independentFamiliesPassed: 0,
       correlationDisclosure:
         'Pure magnitude-scaling scenarios (×0.75–1.25) are linearly correlated with the baseline ranking and are not independent evidence.',
       scenarios: [],
@@ -292,27 +296,6 @@ export function evaluateDayTwinRobustness(
   }
   const worstCaseLossUg = worstScenario && worstScenario.savingUg < 0 ? +Math.abs(worstScenario.savingUg).toFixed(1) : 0;
 
-  // Proportional classification thresholds
-  const robustWinThreshold = Math.ceil((8 / 9) * validScenarios.length);
-  const sensitiveWinThreshold = Math.ceil((6 / 9) * validScenarios.length);
-
-  let classification: RobustnessClassification = 'INCONCLUSIVE';
-  let classificationReason = '';
-
-  if (validScenarios.length < 5 || !allConstraintsValid) {
-    classification = 'INCONCLUSIVE';
-    classificationReason = `Only ${validScenarios.length} valid unique scenarios (<5 minimum required for classification).`;
-  } else if (wins >= robustWinThreshold && worstCaseLossUg <= worstCaseLossToleranceUg) {
-    classification = 'ROBUST';
-    classificationReason = `Candidate wins in ${wins}/${validScenarios.length} scenarios with worst-case loss (${worstCaseLossUg} µg) within tolerance (${worstCaseLossToleranceUg} µg).`;
-  } else if (wins >= sensitiveWinThreshold && worstCaseLossUg <= worstCaseLossToleranceUg * 2) {
-    classification = 'SENSITIVE';
-    classificationReason = `Candidate wins in ${wins}/${validScenarios.length} scenarios, but falls short of the ${robustWinThreshold}/${validScenarios.length} ROBUST bar or tolerance.`;
-  } else {
-    classification = 'FRAGILE';
-    classificationReason = `Candidate wins in only ${wins}/${validScenarios.length} scenarios or exhibits adverse downside (${worstCaseLossUg} µg loss).`;
-  }
-
   const categorySummary: RobustnessCategorySummary = {
     magnitude: {
       wins: validScenarios.filter((s) => s.category === 'magnitude' && s.outcome === 'WIN').length,
@@ -327,6 +310,52 @@ export function evaluateDayTwinRobustness(
       total: validScenarios.filter((s) => s.category === 'combined').length,
     },
   };
+
+  // Family-weighted evaluation: 5 linearly correlated magnitude-scaling scenarios count as 1 family,
+  // preventing correlated scaling from inflating ROBUST when shape or combined perturbations fail.
+  const activeFamilies = [categorySummary.magnitude, categorySummary.shape, categorySummary.combined].filter(
+    (f) => f.total > 0
+  );
+  const familyWeightedScore =
+    activeFamilies.length > 0
+      ? +(activeFamilies.reduce((sum, f) => sum + f.wins / f.total, 0) / activeFamilies.length).toFixed(2)
+      : 0;
+  const independentFamiliesPassed = activeFamilies.filter((f) => f.wins / f.total >= 2 / 3).length;
+
+  const allFamiliesTested =
+    categorySummary.magnitude.total > 0 &&
+    categorySummary.shape.total > 0 &&
+    categorySummary.combined.total > 0;
+  const magnitudeHolds =
+    categorySummary.magnitude.total > 0 &&
+    categorySummary.magnitude.wins === categorySummary.magnitude.total;
+  const shapePasses =
+    categorySummary.shape.total > 0 &&
+    categorySummary.shape.wins / categorySummary.shape.total >= 2 / 3;
+  const combinedPasses =
+    categorySummary.combined.total > 0 &&
+    categorySummary.combined.wins === categorySummary.combined.total;
+
+  let classification: RobustnessClassification = 'INCONCLUSIVE';
+  let classificationReason = '';
+
+  if (validScenarios.length < 5 || !allConstraintsValid || !allFamiliesTested) {
+    classification = 'INCONCLUSIVE';
+    classificationReason = !allConstraintsValid
+      ? (baseConstraintErr || candConstraintErr || 'Schedule constraints violated.')
+      : !allFamiliesTested
+      ? 'Inconclusive: one or more required stress families (magnitude, shape, combined) could not be evaluated.'
+      : `Only ${validScenarios.length} valid unique scenarios (<5 minimum required for classification).`;
+  } else if (magnitudeHolds && shapePasses && combinedPasses && worstCaseLossUg <= worstCaseLossToleranceUg) {
+    classification = 'ROBUST';
+    classificationReason = `Passes all ${independentFamiliesPassed}/${activeFamilies.length} independent stress families (${wins}/${validScenarios.length} scenarios; family score ${(familyWeightedScore * 100).toFixed(0)}%) with worst-case loss (${worstCaseLossUg} µg) within tolerance (${worstCaseLossToleranceUg} µg).`;
+  } else if (familyWeightedScore >= 0.5 && (categorySummary.shape.wins > 0 || categorySummary.combined.wins > 0) && worstCaseLossUg <= worstCaseLossToleranceUg * 2) {
+    classification = 'SENSITIVE';
+    classificationReason = `Family-weighted score ${(familyWeightedScore * 100).toFixed(0)}% (${independentFamiliesPassed}/${activeFamilies.length} independent families passed; ${wins}/${validScenarios.length} scenarios). Sensitive to diurnal shape or combined stress.`;
+  } else {
+    classification = 'FRAGILE';
+    classificationReason = `Fails independent shape/combined stress families (family score ${(familyWeightedScore * 100).toFixed(0)}%, ${wins}/${validScenarios.length} scenarios) or exceeds loss tolerance (${worstCaseLossUg} µg loss).`;
+  }
 
   return {
     classification,
@@ -348,8 +377,10 @@ export function evaluateDayTwinRobustness(
     worstCaseLossToleranceUg,
     allConstraintsValid,
     categorySummary,
+    familyWeightedScore,
+    independentFamiliesPassed,
     correlationDisclosure:
-      'Magnitude-scaling scenarios (×0.75–1.25) are linearly correlated with baseline exposure and are not independent evidence; shape perturbations (±2h, 50% flat) test timing sensitivity.',
+      'Linearly correlated magnitude-scaling scenarios (×0.75–1.25) are aggregated as 1 independent family so they cannot outweigh diurnal shape or combined stress failures.',
     scenarios: evaluated,
   };
 }

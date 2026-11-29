@@ -223,6 +223,16 @@ export function searchLocalIndiaLocations(
   });
 }
 
+interface OpenMeteoGeocodingResult {
+  id: number;
+  name: string;
+  country_code?: string;
+  latitude: number;
+  longitude: number;
+  admin1?: string;
+  admin2?: string;
+}
+
 export async function searchRemoteIndiaLocations(query: string): Promise<IndiaLocation[]> {
   const q = query.trim();
   if (q.length < 2) return [];
@@ -231,10 +241,10 @@ export async function searchRemoteIndiaLocations(query: string): Promise<IndiaLo
     const res = await fetch(url);
     if (!res.ok) return [];
     const data = await res.json();
-    const results = Array.isArray(data?.results) ? data.results : [];
+    const results = (Array.isArray(data?.results) ? data.results : []) as OpenMeteoGeocodingResult[];
     return results
-      .filter((r: any) => r.country_code === 'IN' && typeof r.latitude === 'number' && typeof r.longitude === 'number')
-      .map((r: any) => ({
+      .filter((r): r is OpenMeteoGeocodingResult => r.country_code === 'IN' && typeof r.latitude === 'number' && typeof r.longitude === 'number')
+      .map((r) => ({
         id: `in-${r.id}`,
         name: r.name,
         district: r.admin2 || r.admin1 || 'India',

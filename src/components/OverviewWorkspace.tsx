@@ -207,9 +207,9 @@ export const OverviewWorkspace: React.FC = () => {
         {/* Left 7 Columns: AQI Trend Chart */}
         <div className="lg:col-span-7 rounded-2xl bg-white border border-white p-5 shadow-[0_12px_32px_-8px_rgba(14,165,233,0.16),0_2px_6px_rgba(15,44,76,0.05)] flex flex-col justify-between space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-extrabold text-[#0C2340]">
+            <h2 className="text-[14px] font-extrabold text-[#0C2340]">
               AQI Trend (Last 24 Hours)
-            </h3>
+            </h2>
             {latestChartAqi != null && (
               <span
                 className="px-3 py-0.5 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] text-white text-xs font-extrabold tabular-nums shadow-xs whitespace-nowrap"
@@ -295,9 +295,9 @@ export const OverviewWorkspace: React.FC = () => {
         {/* Right 5 Columns: Health & Actionable Insights */}
         <div className="lg:col-span-5 rounded-2xl bg-white border border-white p-5 shadow-[0_12px_32px_-8px_rgba(14,165,233,0.16),0_2px_6px_rgba(15,44,76,0.05)] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-extrabold text-[#0C2340]">
+            <h2 className="text-[14px] font-extrabold text-[#0C2340]">
               Health & Actionable Insights
-            </h3>
+            </h2>
             <button
               type="button"
               onClick={() =>
@@ -307,7 +307,8 @@ export const OverviewWorkspace: React.FC = () => {
                     : `Live telemetry is unavailable for ${telemetry.city}. What general exposure precautions should I follow today?`
                 )
               }
-              className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+              aria-label="Explain current overview insights with BreatheWise AI"
+              className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-[11px] font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <Bot className="w-3 h-3" />
               <span>Explain with AI</span>
@@ -318,7 +319,8 @@ export const OverviewWorkspace: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('exposure')}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left"
+              aria-label="View personalized exposure simulator"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <div className="flex items-center space-x-3 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-[#FEF3C7] flex items-center justify-center shrink-0">
@@ -342,7 +344,8 @@ export const OverviewWorkspace: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('commute')}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left"
+              aria-label="View commute eco-swap intelligence"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <div className="flex items-center space-x-3 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-[#FFE4E6] flex items-center justify-center shrink-0">
@@ -365,7 +368,8 @@ export const OverviewWorkspace: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('indoor')}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left"
+              aria-label="View indoor air intelligence"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5FAFF] hover:bg-[#EAF4FD] border border-[#E2EFFA] flex items-center justify-between gap-2.5 transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <div className="flex items-center space-x-3 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-[#DCFCE7] flex items-center justify-center shrink-0">

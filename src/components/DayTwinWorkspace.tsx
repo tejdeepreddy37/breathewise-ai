@@ -478,7 +478,8 @@ export const DayTwinWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setHasOptimized(false)}
-                className="inline-flex items-center space-x-1 py-2.5 px-3.5 rounded-full bg-[#F0F7FD] hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer"
+                aria-label="Reset to original baseline schedule"
+                className="inline-flex items-center space-x-1 py-2.5 px-3.5 rounded-full bg-[#F0F7FD] hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Baseline</span>
@@ -534,7 +535,9 @@ export const DayTwinWorkspace: React.FC = () => {
                   </div>
                   <div className="text-[10.5px] font-bold text-[#059669] mt-2 leading-snug min-h-[30px] tabular-nums">
                     {result.noMeaningfulImprovement
-                      ? '0 µg meaningful reduction'
+                      ? result.exposureSavedUg > 0
+                        ? `-${result.exposureSavedUg} µg (negligible in clean air)`
+                        : '0 µg exposure reduction'
                       : `-${result.exposureSavedUg} µg (-${result.exposureSavedPercent}%) • -${result.carbonSavedKg} kg CO₂`}
                   </div>
                 </div>
@@ -560,6 +563,13 @@ export const DayTwinWorkspace: React.FC = () => {
                   Best diurnal window: <strong className="text-[#0284C7]">{result.cleanAirWindow.displayWindow}</strong>
                 </span>
               </div>
+
+              {result.zeroImprovementReason && (
+                <div className="text-[11px] text-[#0369A1] bg-[#F0F7FD] border border-[#DCEBF7] rounded-lg p-2 flex items-start space-x-2">
+                  <Shield className="w-3.5 h-3.5 shrink-0 text-[#0284C7] mt-0.5" />
+                  <span>{result.zeroImprovementReason}</span>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -744,7 +754,8 @@ export const DayTwinWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResetObservation}
-                  className="inline-flex items-center space-x-1 text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer shrink-0"
+                  aria-label="Reset localized observation adjustment to model baseline"
+                  className="inline-flex items-center space-x-1 text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset</span>
@@ -801,7 +812,8 @@ export const DayTwinWorkspace: React.FC = () => {
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+                    aria-label="Apply local observation adjustment"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-[11px] font-extrabold cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                   >
                     Apply
                   </button>
@@ -823,7 +835,8 @@ export const DayTwinWorkspace: React.FC = () => {
                         setObsSourceInput('Demo: Cleaner 6 AM check');
                         applyObservation(demoFlipPm, 6, 'Demo: Cleaner 6 AM check');
                       }}
-                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] cursor-pointer"
+                      aria-label={`Test demo cleaner 6 AM reading of ${demoFlipPm} micrograms per cubic meter`}
+                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                     >
                       {demoFlipPm} µg/m³ @ 6 AM
                     </button>
@@ -835,7 +848,8 @@ export const DayTwinWorkspace: React.FC = () => {
                         setObsSourceInput('Demo: Elevated 6 AM check');
                         applyObservation(demoSurvivePm, 6, 'Demo: Elevated 6 AM check');
                       }}
-                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#F0F7FD] hover:bg-[#E0F2FE] text-[#334E68] border border-[#CBE0F2] cursor-pointer"
+                      aria-label={`Test demo elevated 6 AM reading of ${demoSurvivePm} micrograms per cubic meter`}
+                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#F0F7FD] hover:bg-[#E0F2FE] text-[#334E68] border border-[#CBE0F2] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                     >
                       {demoSurvivePm} µg/m³ @ 6 AM
                     </button>
@@ -1011,7 +1025,18 @@ export const DayTwinWorkspace: React.FC = () => {
                     </span>
                   </div>
                   <div className="font-bold text-[#0369A1] text-[11px]">{d.whatChanged}</div>
-                  <p className="text-[11px] text-[#334E68] leading-snug">{d.whyChanged}</p>
+                  <p className="text-[11px] text-[#334E68] leading-snug">
+                    {d.whyChanged.includes('Severe smog (>120 µg/m³)') ? (
+                      <>
+                        {d.whyChanged.split('Severe smog (>120 µg/m³)')[0].trim()}{' '}
+                        <span className="inline-block my-0.5 px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                          ⚠️ Severe smog (&gt;120 µg/m³) persists — shift exercise indoors with HEPA or wear an N95.
+                        </span>
+                      </>
+                    ) : (
+                      d.whyChanged
+                    )}
+                  </p>
                   <p className="text-[10.5px] text-[#5A7896] leading-snug">
                     <strong>Evidence:</strong> {d.evidence} • <strong>Trade-off:</strong> {d.tradeOff}
                   </p>
@@ -1036,8 +1061,9 @@ export const DayTwinWorkspace: React.FC = () => {
                 key={q}
                 type="button"
                 aria-pressed={isSelected}
+                aria-label={`Contextual question: ${q}`}
                 onClick={() => setSelectedQuestionIdx((prev) => (prev === idx ? null : idx))}
-                className={`text-left text-[11px] font-semibold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                className={`text-left text-[11px] font-semibold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                   isSelected
                     ? 'bg-[#0EA5E9] text-white border-[#0EA5E9]'
                     : 'bg-[#F0F7FD] hover:bg-[#E0F2FE] text-[#0369A1] border-[#DCEBF7]'
@@ -1062,7 +1088,8 @@ export const DayTwinWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedQuestionIdx(null)}
-                className="inline-flex items-center space-x-1 text-[10.5px] font-semibold text-[#5A7896] hover:text-[#0C2340] cursor-pointer shrink-0"
+                aria-label="Hide contextual explanation"
+                className="inline-flex items-center space-x-1 text-[10.5px] font-semibold text-[#5A7896] hover:text-[#0C2340] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded"
               >
                 <span>Hide</span>
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -1093,8 +1120,9 @@ export const DayTwinWorkspace: React.FC = () => {
           <button
             type="button"
             aria-expanded={showEvidencePanel}
+            aria-label="Toggle evidence, mathematical assumptions, and provenance panel"
             onClick={() => setShowEvidencePanel((p) => !p)}
-            className="w-full flex items-center justify-between font-extrabold text-[#0C2340] cursor-pointer"
+            className="w-full flex items-center justify-between font-extrabold text-[#0C2340] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded-lg p-1"
           >
             <span>Evidence, Mathematical Assumptions &amp; Provenance ({robustness.uniqueValidScenarios} Scenarios)</span>
             {showEvidencePanel ? <ChevronUp className="w-4 h-4 text-[#0284C7]" /> : <ChevronDown className="w-4 h-4 text-[#0284C7]" />}

@@ -296,7 +296,8 @@ export const CommuteSimulator: React.FC<{ isDedicatedWorkspace?: boolean }> = ()
                     type="button"
                     onClick={() => setDraftMode(m.id)}
                     aria-pressed={active}
-                    className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                    aria-label={`Select transit mode: ${m.label}`}
+                    className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                       active
                         ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0284C7] text-white shadow-[0_6px_14px_rgba(14,165,233,0.28)]'
                         : 'bg-[#F8FBFF] border-[#DCEBF7] text-[#334E68] hover:bg-white'
@@ -312,7 +313,8 @@ export const CommuteSimulator: React.FC<{ isDedicatedWorkspace?: boolean }> = ()
 
           <button
             type="submit"
-            className={`w-full inline-flex items-center justify-center space-x-2 py-2.5 px-5 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:brightness-105 text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(14,165,233,0.3)] transition-all cursor-pointer ${
+            aria-label="Analyze commute exposure and carbon tradeoffs"
+            className={`w-full inline-flex items-center justify-center space-x-2 py-2.5 px-5 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:brightness-105 text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(14,165,233,0.3)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
               isDirty ? 'ring-2 ring-[#7DD3FC] ring-offset-1' : ''
             }`}
           >
@@ -462,7 +464,8 @@ export const CommuteSimulator: React.FC<{ isDedicatedWorkspace?: boolean }> = ()
               `Explain my commute options in ${telemetry.city} for ${analyzedScenario.origin} to ${analyzedScenario.destination} (${analyzedScenario.distanceKm} km): why does ${analysis.selectedComp.modeLabel.split('(')[0].trim()} give ${analysis.selectedComp.inhaledDoseUg} µg inhaled PM2.5 and how much impact does switching to Metro (${analysis.carbonSavedKg.toFixed(2)} kg CO2 saved, ${analysis.doseReductionVsTargetPercent}% dose difference) have right now?`
             )
           }
-          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+          aria-label="Explain commute tradeoff with BreatheWise AI"
+          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
         >
           <Bot className="w-3.5 h-3.5" />
           <span>Explain with AI</span>

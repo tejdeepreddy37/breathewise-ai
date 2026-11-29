@@ -178,7 +178,8 @@ export const AiAssistantWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowKeyModal(false)}
-                className="text-[#5A7896] hover:text-[#0C2340] font-bold p-1 cursor-pointer"
+                aria-label="Close API Key Configuration"
+                className="text-[#5A7896] hover:text-[#0C2340] font-bold p-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded"
               >
                 ✕
               </button>
@@ -192,6 +193,7 @@ export const AiAssistantWorkspace: React.FC = () => {
                 placeholder="AIzaSy..."
                 value={tempApiKey}
                 onChange={(e) => setTempApiKey(e.target.value)}
+                aria-label="Gemini API Key Input"
                 className="flex-1 px-3 py-1.5 text-xs bg-white border border-[#CBE0F2] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0EA5E9]/30 font-mono"
               />
               <button
@@ -200,7 +202,8 @@ export const AiAssistantWorkspace: React.FC = () => {
                   setSessionApiKey(tempApiKey.trim());
                   setShowKeyModal(false);
                 }}
-                className="px-4 py-1.5 bg-[#0EA5E9] hover:bg-[#0284C7] text-white rounded-xl font-bold text-xs cursor-pointer"
+                aria-label="Save Gemini API Key to session"
+                className="px-4 py-1.5 bg-[#0EA5E9] hover:bg-[#0284C7] text-white rounded-xl font-bold text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
               >
                 Save
               </button>
@@ -212,7 +215,8 @@ export const AiAssistantWorkspace: React.FC = () => {
                     setTempApiKey('');
                     setShowKeyModal(false);
                   }}
-                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 rounded-xl font-medium text-xs hover:bg-rose-50 cursor-pointer"
+                  aria-label="Remove Gemini API Key from session"
+                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 rounded-xl font-medium text-xs hover:bg-rose-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                   title="Remove Key"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -223,7 +227,7 @@ export const AiAssistantWorkspace: React.FC = () => {
         )}
 
         {/* Chat Messages Feed */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4 text-[13px]">
+        <div role="log" aria-live="polite" aria-label="AI Advisor conversation" className="flex-1 p-5 overflow-y-auto space-y-4 text-[13px]">
           {messages.map((m) => (
             <div
               key={m.id}
@@ -252,7 +256,9 @@ export const AiAssistantWorkspace: React.FC = () => {
                     {m.sourceLabel && (
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          m.sourceLabel.startsWith('Gemini')
+                          m.sourceLabel.startsWith('Safety guard')
+                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            : m.sourceLabel.startsWith('Gemini')
                             ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
                             : 'bg-[#F0F7FD] text-[#476788] border-[#DCEBF7]'
                         }`}
@@ -388,7 +394,8 @@ export const AiAssistantWorkspace: React.FC = () => {
               type="button"
               onClick={() => handleSend(q.label)}
               disabled={isSubmitting}
-              className="w-full px-3.5 py-3 rounded-xl bg-white/95 hover:bg-white border border-[#E6F1FA] hover:border-[#0EA5E9]/60 flex items-center space-x-3 transition-all cursor-pointer text-left shadow-2xs"
+              aria-label={`Ask quick question: ${q.label}`}
+              className="w-full px-3.5 py-3 rounded-xl bg-white/95 hover:bg-white border border-[#E6F1FA] hover:border-[#0EA5E9]/60 flex items-center space-x-3 transition-all cursor-pointer text-left shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <div className={`w-8 h-8 rounded-lg ${q.bg} flex items-center justify-center shrink-0`}>
                 {q.icon}

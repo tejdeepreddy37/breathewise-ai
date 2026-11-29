@@ -30,8 +30,9 @@ export const MobileBottomNav: React.FC = () => {
               key={t.id}
               type="button"
               aria-current={isActive ? 'page' : undefined}
+              aria-label={`Navigate to ${t.label} workspace`}
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center flex-1 py-1 px-1 rounded-2xl transition-all cursor-pointer ${
+              className={`flex flex-col items-center justify-center flex-1 py-1 px-1 rounded-2xl transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                 isActive ? 'text-[#0EA5E9] font-bold' : 'text-[#5A7896] hover:text-[#0C2340] font-medium'
               }`}
             >

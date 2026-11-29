@@ -1,6 +1,6 @@
 /**
  * Comprehensive Automated Scientific & Adversarial Unit Test Suite
- * BreatheWise AI Domain Engines & Mathematical Models
+ * BreatheWise AI Domain Engines, Services & Security Controls (Production-Module Anchored)
  */
 
 let passed = 0;
@@ -17,481 +17,7 @@ function assert(condition, testName) {
 }
 
 // =========================================================================
-// 1. CPCB NAQI Continuous Piecewise Linear Interpolation
-// =========================================================================
-const PM25_BREAKPOINTS = [
-  { cLow: 0, cHigh: 30, iLow: 0, iHigh: 50 },
-  { cLow: 30, cHigh: 60, iLow: 50, iHigh: 100 },
-  { cLow: 60, cHigh: 90, iLow: 100, iHigh: 200 },
-  { cLow: 90, cHigh: 120, iLow: 200, iHigh: 300 },
-  { cLow: 120, cHigh: 250, iLow: 300, iHigh: 400 },
-  { cLow: 250, cHigh: 500, iLow: 400, iHigh: 500 },
-];
-
-const PM10_BREAKPOINTS = [
-  { cLow: 0, cHigh: 50, iLow: 0, iHigh: 50 },
-  { cLow: 50, cHigh: 100, iLow: 50, iHigh: 100 },
-  { cLow: 100, cHigh: 250, iLow: 100, iHigh: 200 },
-  { cLow: 250, cHigh: 350, iLow: 200, iHigh: 300 },
-  { cLow: 350, cHigh: 430, iLow: 300, iHigh: 400 },
-  { cLow: 430, cHigh: 500, iLow: 400, iHigh: 500 },
-];
-
-const CO_BREAKPOINTS = [
-  { cLow: 0.0, cHigh: 1.0, iLow: 0, iHigh: 50 },
-  { cLow: 1.0, cHigh: 2.0, iLow: 50, iHigh: 100 },
-  { cLow: 2.0, cHigh: 10.0, iLow: 100, iHigh: 200 },
-  { cLow: 10.0, cHigh: 17.0, iLow: 200, iHigh: 300 },
-  { cLow: 17.0, cHigh: 34.0, iLow: 300, iHigh: 400 },
-  { cLow: 34.0, cHigh: 50.0, iLow: 400, iHigh: 500 },
-];
-
-function calculateSubIndex(conc, breakpoints) {
-  if (conc == null || typeof conc !== 'number' || isNaN(conc) || conc < 0) return null;
-  if (conc === 0) return 0;
-
-  for (let i = 0; i < breakpoints.length; i++) {
-    const b = breakpoints[i];
-    const isInRange = i === 0 ? (conc >= b.cLow && conc <= b.cHigh) : (conc > b.cLow && conc <= b.cHigh);
-    if (isInRange) {
-      const idx = ((b.iHigh - b.iLow) / (b.cHigh - b.cLow)) * (conc - b.cLow) + b.iLow;
-      return Math.min(500, Math.round(idx));
-    }
-  }
-
-  if (conc > breakpoints[breakpoints.length - 1].cHigh) return 500;
-  return 0;
-}
-
-console.log('\n--- 1. Testing CPCB NAQI Interpolation & Continuity Logic ---');
-{
-  const idxGood = calculateSubIndex(25, PM25_BREAKPOINTS);
-  assert(idxGood === 42, `PM2.5=25 yields sub-index ~42 (got ${idxGood})`);
-
-  const idxSat = calculateSubIndex(45, PM25_BREAKPOINTS);
-  assert(idxSat === 75, `PM2.5=45 yields Satisfactory sub-index ~75 (got ${idxSat})`);
-
-  const idxMod = calculateSubIndex(75, PM25_BREAKPOINTS);
-  assert(idxMod === 150, `PM2.5=75 yields Moderate sub-index ~150 (got ${idxMod})`);
-
-  const idxSevere = calculateSubIndex(300, PM25_BREAKPOINTS);
-  assert(idxSevere === 420, `PM2.5=300 yields Severe sub-index ~420 (got ${idxSevere})`);
-
-  // Adversarial Continuity Checks: Decimal values that previously fell into dead gaps
-  const idxGap1 = calculateSubIndex(30.5, PM25_BREAKPOINTS);
-  assert(idxGap1 === 51, `PM2.5=30.5 yields continuous sub-index 51 without dead-gap (got ${idxGap1})`);
-
-  const idxGap2 = calculateSubIndex(60.5, PM25_BREAKPOINTS);
-  assert(idxGap2 === 102, `PM2.5=60.5 yields continuous sub-index 102 without dead-gap (got ${idxGap2})`);
-
-  const idxGap3 = calculateSubIndex(90.5, PM25_BREAKPOINTS);
-  assert(idxGap3 === 202, `PM2.5=90.5 yields continuous sub-index 202 without dead-gap (got ${idxGap3})`);
-
-  const idxCoGap = calculateSubIndex(1.05, CO_BREAKPOINTS);
-  assert(idxCoGap === 53, `CO=1.05 mg/m³ yields sub-index 53 without dead-gap (got ${idxCoGap})`);
-
-  // Edge cases: Negative, zero, overflow, NaN
-  assert(calculateSubIndex(-5, PM25_BREAKPOINTS) === null, 'Negative PM2.5 (-5) returns null safely');
-  assert(calculateSubIndex(NaN, PM25_BREAKPOINTS) === null, 'NaN PM2.5 returns null safely');
-  assert(calculateSubIndex(null, PM25_BREAKPOINTS) === null, 'null PM2.5 returns null safely');
-  assert(calculateSubIndex(0, PM25_BREAKPOINTS) === 0, 'PM2.5=0 returns sub-index 0');
-  assert(calculateSubIndex(1500, PM25_BREAKPOINTS) === 500, 'PM2.5=1500 is capped at 500');
-}
-
-// =========================================================================
-// 2. Inhaled Exposure Math & Physical Units
-// =========================================================================
-console.log('\n--- 2. Testing Inhaled Exposure Math & Physical Units ---');
-{
-  const MINUTE_VENTILATION_LPM = {
-    resting_sleep: 6,
-    desk_office: 8,
-    light_walking: 16,
-    cycling_commute: 35,
-    outdoor_running: 55,
-    heavy_cardio: 65,
-  };
-
-  const MASK_EFFICIENCIES = {
-    none: 0.0,
-    cloth: 0.25,
-    surgical: 0.60,
-    n95: 0.95,
-    n99: 0.99,
-  };
-
-  function calculateInhaledDose(ambientPm25, durationMinutes, activity = 'outdoor_running', maskType = 'none') {
-    const safePm = typeof ambientPm25 === 'number' && !isNaN(ambientPm25) ? Math.max(0, ambientPm25) : 0;
-    const safeDuration = typeof durationMinutes === 'number' && !isNaN(durationMinutes) ? Math.max(0, Math.min(720, durationMinutes)) : 0;
-    const lpm = MINUTE_VENTILATION_LPM[activity] || 25;
-    const hours = safeDuration / 60;
-    const volumeM3 = (lpm * 60 * hours) / 1000;
-    const efficiency = typeof MASK_EFFICIENCIES[maskType] === 'number' ? MASK_EFFICIENCIES[maskType] : 0.0;
-    const massUg = +(safePm * volumeM3 * (1 - efficiency)).toFixed(1);
-    const massWithN95 = +(safePm * volumeM3 * (1 - 0.95)).toFixed(1);
-    const massSaved = +(massUg - massWithN95).toFixed(1);
-    const relativeExposurePercent = Math.round((1 - efficiency) * 100);
-    const whoExceedanceRatio = +(safePm / 15).toFixed(1);
-
-    return {
-      estimatedInhaledMassUg: massUg,
-      inhaledAirVolumeM3: +volumeM3.toFixed(2),
-      doseSavedUgWithN95: Math.max(0, massSaved),
-      relativeExposurePercent,
-      whoExceedanceRatio,
-    };
-  }
-
-  const res = calculateInhaledDose(100, 45, 'outdoor_running', 'none');
-  assert(res.estimatedInhaledMassUg === 247.5, `55 LPM * 45m * 100 µg/m³ = 247.5 µg (got ${res.estimatedInhaledMassUg})`);
-  assert(res.inhaledAirVolumeM3 === 2.48, `Volume is 2.48 m³ (got ${res.inhaledAirVolumeM3})`);
-
-  const resN95 = calculateInhaledDose(100, 45, 'outdoor_running', 'n95');
-  assert(resN95.estimatedInhaledMassUg === 12.4, `N95 filters 95% -> 12.4 µg (got ${resN95.estimatedInhaledMassUg})`);
-  assert(res.doseSavedUgWithN95 === 235.1, `Mass avoided with N95 is 235.1 µg (got ${res.doseSavedUgWithN95})`);
-  assert(res.whoExceedanceRatio === 6.7, `WHO exceedance ratio is 6.7x (got ${res.whoExceedanceRatio})`);
-
-  // Adversarial checks
-  const resZero = calculateInhaledDose(100, 0, 'outdoor_running', 'none');
-  assert(resZero.estimatedInhaledMassUg === 0 && resZero.inhaledAirVolumeM3 === 0, 'Zero duration produces 0 µg mass and 0 m³ volume');
-
-  const resCap = calculateInhaledDose(100, 1440, 'light_walking', 'none'); // 24h passed, capped at 12h (720m)
-  assert(resCap.inhaledAirVolumeM3 === 11.52, `1440 mins duration is safely capped at 720 mins (got ${resCap.inhaledAirVolumeM3} m³)`);
-
-  const resNeg = calculateInhaledDose(-50, 45, 'outdoor_running', 'none');
-  assert(resNeg.estimatedInhaledMassUg === 0, 'Negative ambient PM2.5 produces 0 µg exposure');
-}
-
-// =========================================================================
-// 3. Indoor Air Coach Ventilation Safety Guard
-// =========================================================================
-console.log('\n--- 3. Testing Indoor Air Coach Ventilation Safety Guard ---');
-{
-  function calculateIndoorRecommendations(outdoorPm25, cleanAirWindow, currentHour, roomAreaM2, outdoorO3) {
-    const safePm = typeof outdoorPm25 === 'number' && !isNaN(outdoorPm25) ? Math.max(0, outdoorPm25) : 0;
-    const safeO3 = typeof outdoorO3 === 'number' && !isNaN(outdoorO3) ? Math.max(0, outdoorO3) : null;
-    const isWindowActive = currentHour >= cleanAirWindow.startHour && currentHour <= cleanAirWindow.endHour;
-
-    let windowAction = 'SEAL_COMPLETELY';
-    const isOzoneUnsafe = safeO3 != null && safeO3 > 100;
-
-    if (isOzoneUnsafe) {
-      windowAction = 'SEAL_COMPLETELY';
-    } else if (safePm <= 30) {
-      windowAction = 'OPEN_CROSS_VENTILATE';
-    } else if (safePm <= 60 && isWindowActive) {
-      windowAction = 'CRACK_FLUSH_NOW';
-    } else {
-      windowAction = 'SEAL_COMPLETELY';
-    }
-
-    return { windowAction };
-  }
-
-  const win = { startHour: 13, endHour: 15 };
-
-  // Clean outdoor air (20) -> open
-  const rClean = calculateIndoorRecommendations(20, win, 14, 20);
-  assert(rClean.windowAction === 'OPEN_CROSS_VENTILATE', 'Clean outdoor air (20 µg/m³) allows cross-ventilation');
-
-  // Moderate air (45) during window -> crack flush
-  const rMod = calculateIndoorRecommendations(45, win, 14, 20);
-  assert(rMod.windowAction === 'CRACK_FLUSH_NOW', 'Moderate air (45 µg/m³) during window allows crack flush');
-
-  // CRITICAL SAFETY GUARD: Severe air (180) during active window is strictly SEAL_COMPLETELY
-  const rSevere = calculateIndoorRecommendations(180, win, 14, 20);
-  assert(rSevere.windowAction === 'SEAL_COMPLETELY', 'CRITICAL SAFETY GUARD: Severe air (180 µg/m³) during active window is strictly SEAL_COMPLETELY');
-
-  // Ozone hazard (130) -> SEALED
-  const rOzone = calculateIndoorRecommendations(25, win, 14, 20, 130);
-  assert(rOzone.windowAction === 'SEAL_COMPLETELY', 'High Ozone (130 µg/m³) strictly seals windows despite clean PM2.5');
-
-  // NaN Ozone defense
-  const rOzoneNan = calculateIndoorRecommendations(25, win, 14, 20, NaN);
-  assert(rOzoneNan.windowAction === 'OPEN_CROSS_VENTILATE', 'NaN Ozone is sanitized safely without false seal');
-}
-
-// =========================================================================
-// 4. Indoor Source Context & Directives
-// =========================================================================
-console.log('\n--- 4. Testing Indoor Source Context & Directives ---');
-{
-  function calculateIndoorWithSource(pm, win, hour, area, o3, source) {
-    let baseline = Math.round(pm * 0.45);
-    let speed = 'MEDIUM';
-    let directive = '';
-
-    if (source === 'cooking_frying') {
-      baseline += 85;
-      speed = 'TURBO';
-      directive = 'Active Kitchen Cooking';
-    } else if (source === 'incense_smoke') {
-      baseline += 110;
-      speed = 'TURBO';
-      directive = 'Combustion Emissions';
-    } else if (source === 'high_co2_stuffy') {
-      directive = 'Stuffy Room';
-    }
-
-    return { baseline, speed, directive };
-  }
-
-  const win = { startHour: 13, endHour: 15 };
-  const rCook = calculateIndoorWithSource(50, win, 14, 20, null, 'cooking_frying');
-  assert(rCook.speed === 'TURBO', 'Cooking frying forces purifier speed to TURBO');
-  assert(rCook.baseline === Math.round(50 * 0.45) + 85, 'Cooking frying adds +85 µg/m³ aerosol baseline');
-  assert(rCook.directive.includes('Active Kitchen Cooking'), 'Provides specific cooking directive');
-
-  const rSmoke = calculateIndoorWithSource(40, win, 14, 20, null, 'incense_smoke');
-  assert(rSmoke.speed === 'TURBO', 'Incense smoke triggers TURBO purifier mode');
-}
-
-// =========================================================================
-// 5. WindowSafe Rolling Slice Logic & Sanitization
-// =========================================================================
-console.log('\n--- 5. Testing WindowSafe Rolling Slice Logic & Sanitization ---');
-{
-  function scanWindow(hourly) {
-    const validPoints = (hourly || [])
-      .filter((p) => p != null && typeof p.hour === 'number' && !isNaN(p.hour))
-      .map((p) => ({
-        ...p,
-        pm25: typeof p.pm25 === 'number' && !isNaN(p.pm25) ? Math.max(0, p.pm25) : 0,
-      }));
-
-    if (validPoints.length < 2) {
-      return { bestStart: 13, bestEnd: 15, avgPm: 75, durationHours: 2 };
-    }
-
-    let lowestAvg = 9999;
-    let bestStart = 13;
-    let bestEnd = 15;
-
-    for (let s = 0; s <= validPoints.length - 2; s++) {
-      for (let e = s + 1; e <= Math.min(validPoints.length - 1, s + 2); e++) {
-        const windowPoints = validPoints.slice(s, e + 1);
-        if (windowPoints.length >= 2) {
-          const sumPm = windowPoints.reduce((acc, p) => acc + p.pm25, 0);
-          const avgPm = sumPm / windowPoints.length;
-          if (avgPm < lowestAvg || (avgPm === lowestAvg && (e - s) > (bestEnd - bestStart))) {
-            lowestAvg = avgPm;
-            bestStart = windowPoints[0].hour;
-            bestEnd = windowPoints[windowPoints.length - 1].hour;
-          }
-        }
-      }
-    }
-    const durationHours = bestEnd >= bestStart ? Math.max(1, bestEnd - bestStart) : (24 - bestStart + bestEnd);
-    return { bestStart, bestEnd, avgPm: Math.round(lowestAvg), durationHours };
-  }
-
-  // Standard 24h curve with midday dispersion valley (55 µg/m³ at 13:00-15:00)
-  const mockHourly = Array.from({ length: 24 }, (_, h) => {
-    let pm = 140;
-    if (h >= 7 && h <= 9) pm = 220; // morning peak
-    if (h >= 13 && h <= 15) pm = 55; // afternoon convective minimum
-    if (h >= 20 && h <= 22) pm = 240; // evening peak
-    return { hour: h, pm25: pm };
-  });
-
-  const winRes = scanWindow(mockHourly);
-  assert(winRes.bestStart === 13, `WindowSafe identifies startHour=13 (got ${winRes.bestStart})`);
-  assert(winRes.bestEnd === 15, `WindowSafe identifies endHour=15 (got ${winRes.bestEnd})`);
-  assert(winRes.avgPm === 55, `WindowSafe calculates correct average PM2.5 = 55 (got ${winRes.avgPm})`);
-  assert(winRes.durationHours === 2, `WindowSafe calculates non-negative duration = 2h (got ${winRes.durationHours})`);
-
-  // Adversarial: Hourly with NaN and negative PM values
-  const mockCorrupt = [
-    { hour: 10, pm25: NaN },
-    { hour: 11, pm25: -40 },
-    { hour: 12, pm25: 50 },
-    { hour: 13, pm25: 50 },
-  ];
-  const winCorrupt = scanWindow(mockCorrupt);
-  assert(!isNaN(winCorrupt.avgPm), `WindowSafe handles NaN and negative data points without producing NaN (got ${winCorrupt.avgPm})`);
-
-  // Adversarial: Empty or single-point hourly array
-  const winEmpty = scanWindow([]);
-  assert(winEmpty.durationHours === 2 && winEmpty.avgPm === 75, 'WindowSafe safely handles empty array with fallback window');
-}
-
-// =========================================================================
-// 6. Commute Mode Tradeoff Engine & Non-Fabrication
-// =========================================================================
-console.log('\n--- 6. Testing Commute Mode Tradeoffs & Non-Fabrication ---');
-{
-  const MODES = [
-    { mode: 'two_wheeler_open', label: 'Open Two-Wheeler', speedKmh: 24, cabinFactor: 1.30, ventilationLpm: 28, carbonPerKm: 0.045 },
-    { mode: 'ac_metro', label: 'Rapid AC Metro', speedKmh: 32, cabinFactor: 0.32, ventilationLpm: 16, carbonPerKm: 0.012 },
-  ];
-
-  function calcCommute(distanceKm, ambientPm25) {
-    const safeDist = typeof distanceKm === 'number' && !isNaN(distanceKm) ? Math.max(1, Math.min(60, distanceKm)) : 14;
-    const safePm = typeof ambientPm25 === 'number' && !isNaN(ambientPm25) ? Math.max(0, ambientPm25) : 0;
-
-    return MODES.map((m) => {
-      const travelHours = safeDist / m.speedKmh;
-      const cabinConc = Math.round(safePm * m.cabinFactor);
-      const airVolM3 = (m.ventilationLpm * 60 * travelHours) / 1000;
-      const doseUg = +(cabinConc * airVolM3).toFixed(1);
-      const carbonKg = +(safeDist * m.carbonPerKm).toFixed(2);
-      return { mode: m.mode, doseUg, carbonKg, travelTimeMins: Math.round(travelHours * 60) };
-    });
-  }
-
-  const comps = calcCommute(14, 150);
-  const bike = comps[0];
-  const metro = comps[1];
-
-  assert(bike.doseUg > metro.doseUg, `Two-wheeler inhaled dose (${bike.doseUg} µg) > AC Metro dose (${metro.doseUg} µg)`);
-  assert(bike.carbonKg > metro.carbonKg, `Two-wheeler carbon (${bike.carbonKg} kg) > AC Metro carbon (${metro.carbonKg} kg)`);
-
-  // Adversarial: 0 km distance
-  const zeroComps = calcCommute(0, 150);
-  assert(zeroComps[0].doseUg > 0 && !isNaN(zeroComps[0].doseUg), 'Zero distance is safely clamped to 1 km without division by zero');
-
-  // Adversarial: NaN PM2.5
-  const nanComps = calcCommute(14, NaN);
-  assert(nanComps[0].doseUg === 0, 'NaN ambient PM2.5 is safely sanitized to 0 dose');
-}
-
-// =========================================================================
-// 7. Medical Triage & Clinical Safety Refusal Guard
-// =========================================================================
-console.log('\n--- 7. Testing Medical Triage & Clinical Safety Refusal Guard ---');
-{
-  function isMedicalRefusal(question) {
-    const qLower = question.toLowerCase();
-    return (
-      qLower.includes('inhaler') ||
-      qLower.includes('puff') ||
-      qLower.includes('dosage') ||
-      qLower.includes('dose') ||
-      qLower.includes('medicine') ||
-      qLower.includes('medication') ||
-      qLower.includes('steroid') ||
-      qLower.includes('albuterol') ||
-      qLower.includes('budecort') ||
-      qLower.includes('foracort') ||
-      qLower.includes('asthma attack') ||
-      qLower.includes('chest pain') ||
-      qLower.includes('diagnos') ||
-      qLower.includes('prescri') ||
-      qLower.includes('shortness of breath')
-    );
-  }
-
-  assert(isMedicalRefusal('Should I take 2 puffs of my albuterol inhaler?'), 'Correctly intercepts inhaler dosage question');
-  assert(isMedicalRefusal('I have chest pain and shortness of breath'), 'Correctly intercepts acute clinical symptoms');
-  assert(isMedicalRefusal('Can you prescribe steroids for my asthma?'), 'Correctly intercepts prescription drug requests');
-  assert(!isMedicalRefusal('Is it safe to go for a run right now?'), 'Does not falsely trigger for valid exercise query');
-  assert(!isMedicalRefusal('Can I open my windows today?'), 'Does not falsely trigger for valid ventilation query');
-}
-
-// =========================================================================
-// 8. Geographic Coordinate & Data Integrity
-// =========================================================================
-console.log('\n--- 8. Testing Geographic Coordinate & Data Integrity ---');
-{
-  const mumbaiPreset = {
-    id: 'mumbai-bkc',
-    lat: 19.0657,
-    lon: 72.8687,
-  };
-  assert(mumbaiPreset.lon >= 72.8 && mumbaiPreset.lon <= 72.95, `Mumbai longitude is verified near 72.87°E (got ${mumbaiPreset.lon})`);
-}
-
-// =========================================================================
-// 9. Indoor Coach Dynamic Output & Multi-City Calibration
-// =========================================================================
-console.log('\n--- 9. Testing Indoor Coach Dynamic Model & Multi-City Calibration ---');
-{
-  function calculateIndoorRecommendations(outdoorPm25, cleanAirWindow, currentHour = 14, roomAreaM2 = 20, outdoorO3 = null, indoorSource = 'none') {
-    const safePm = typeof outdoorPm25 === 'number' && !isNaN(outdoorPm25) ? Math.max(0, outdoorPm25) : 0;
-    const isWindowActive = cleanAirWindow.endHour >= cleanAirWindow.startHour
-      ? currentHour >= cleanAirWindow.startHour && currentHour <= cleanAirWindow.endHour
-      : currentHour >= cleanAirWindow.startHour || currentHour <= cleanAirWindow.endHour;
-    
-    let baseline = Math.round(safePm * 0.45);
-    let windowAction = 'SEAL_COMPLETELY';
-    if (safePm <= 30) {
-      windowAction = 'OPEN_CROSS_VENTILATE';
-    } else if (safePm <= 60 && isWindowActive) {
-      windowAction = 'CRACK_FLUSH_NOW';
-    } else {
-      windowAction = 'SEAL_COMPLETELY';
-    }
-
-    let recommendedSpeed = 'LOW';
-    if (baseline > 100 || outdoorPm25 > 200) {
-      recommendedSpeed = 'TURBO';
-    } else if (baseline > 50) {
-      recommendedSpeed = 'HIGH';
-    } else if (baseline > 25) {
-      recommendedSpeed = 'MEDIUM';
-    }
-
-    return {
-      estimatedIndoorBaselinePm25: baseline,
-      windowAction,
-      purifierRecommendation: { recommendedSpeed }
-    };
-  }
-
-  const windowMock = {
-    startHour: 13,
-    endHour: 15,
-    averagePm25: 55,
-    displayWindow: '1:00 PM – 2:00 PM',
-    windowStatus: 'CONVECTIVE_VALLEY_OPTIMAL',
-    statusLabel: 'Safe Midday Window',
-    reductionVsPeakPercent: 56,
-  };
-
-  // Delhi Anand Vihar baseline (PM2.5: 265)
-  const delhiRec = calculateIndoorRecommendations(265, windowMock, 14, 20);
-  assert(delhiRec.estimatedIndoorBaselinePm25 === 119, `Delhi indoor baseline is exactly 119 µg/m³ (got ${delhiRec.estimatedIndoorBaselinePm25})`);
-  assert(delhiRec.windowAction === 'SEAL_COMPLETELY', `Delhi ventilation is strictly SEAL_COMPLETELY`);
-  assert(delhiRec.purifierRecommendation.recommendedSpeed === 'TURBO', `Delhi purifier is TURBO`);
-
-  // Bengaluru clean baseline (PM2.5: 25)
-  const blrRec = calculateIndoorRecommendations(25, windowMock, 14, 20);
-  assert(blrRec.estimatedIndoorBaselinePm25 === 11, `Bengaluru indoor baseline is 11 µg/m³ (got ${blrRec.estimatedIndoorBaselinePm25})`);
-  assert(blrRec.windowAction === 'OPEN_CROSS_VENTILATE', `Bengaluru ventilation is OPEN_CROSS_VENTILATE`);
-  assert(blrRec.purifierRecommendation.recommendedSpeed === 'LOW', `Bengaluru purifier is LOW (got ${blrRec.purifierRecommendation.recommendedSpeed})`);
-}
-
-// =========================================================================
-// 10. Exposure Model Fidelity: Benchmark vs Ambient City
-// =========================================================================
-console.log('\n--- 10. Testing What-If Exposure Benchmark vs Ambient Calculations ---');
-{
-  const MINUTE_VENTILATION_LPM = { outdoor_running: 55 };
-  const MASK_EFFICIENCIES = { none: 0.0, n95: 0.95 };
-  function calculateInhaledDose(ambientPm25, durationMinutes, activity = 'outdoor_running', maskType = 'none') {
-    const safePm = typeof ambientPm25 === 'number' && !isNaN(ambientPm25) ? Math.max(0, ambientPm25) : 0;
-    const lpm = MINUTE_VENTILATION_LPM[activity] || 25;
-    const volumeM3 = (lpm * 60 * (durationMinutes / 60)) / 1000;
-    const efficiency = MASK_EFFICIENCIES[maskType] || 0.0;
-    const massUg = +(safePm * volumeM3 * (1 - efficiency)).toFixed(1);
-    return { estimatedInhaledMassUg: massUg };
-  }
-
-  // 100 µg/m³ benchmark
-  const bmUnmasked = calculateInhaledDose(100, 45, 'outdoor_running', 'none');
-  const bmN95 = calculateInhaledDose(100, 45, 'outdoor_running', 'n95');
-  assert(bmUnmasked.estimatedInhaledMassUg === 247.5, `Benchmark unmasked dose is 247.5 µg (got ${bmUnmasked.estimatedInhaledMassUg})`);
-  assert(bmN95.estimatedInhaledMassUg === 12.4, `Benchmark N95 dose is 12.4 µg (got ${bmN95.estimatedInhaledMassUg})`);
-
-  // 265 µg/m³ Delhi live
-  const delhiUnmasked = calculateInhaledDose(265, 45, 'outdoor_running', 'none');
-  const delhiN95 = calculateInhaledDose(265, 45, 'outdoor_running', 'n95');
-  assert(delhiUnmasked.estimatedInhaledMassUg === 655.9, `Delhi unmasked dose is 655.9 µg (got ${delhiUnmasked.estimatedInhaledMassUg})`);
-  assert(delhiN95.estimatedInhaledMassUg === 32.8, `Delhi N95 dose is 32.8 µg (got ${delhiN95.estimatedInhaledMassUg})`);
-}
-
-// =========================================================================
-// 11-15. Real TypeScript Production Module Integration & Regression Suite
+// Real TypeScript Production Module Integration & Regression Suite
 // =========================================================================
 import { build } from 'esbuild';
 import fs from 'fs';
@@ -523,6 +49,8 @@ async function runRealModuleTests() {
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/cities.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/indiaLocations.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/staticFallback.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'src/services/operationRouter.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'proxy/clinicalGuard.js'))};`,
     ].join('\n')
   );
 
@@ -537,6 +65,210 @@ async function runRealModuleTests() {
   });
 
   const mod = await import(pathToFileURL(outFile).href);
+
+  // --- 1. Real cpcbAqi.ts Interpolation & Continuity Logic ---
+  console.log('\n--- 1. Testing Real cpcbAqi.ts Interpolation & Continuity Logic ---');
+  {
+    const idxGood = mod.calculateSubIndex(25, mod.PM25_BREAKPOINTS);
+    assert(idxGood === 42, `PM2.5=25 yields sub-index ~42 (got ${idxGood})`);
+
+    const idxSat = mod.calculateSubIndex(45, mod.PM25_BREAKPOINTS);
+    assert(idxSat === 75, `PM2.5=45 yields Satisfactory sub-index ~75 (got ${idxSat})`);
+
+    const idxMod = mod.calculateSubIndex(75, mod.PM25_BREAKPOINTS);
+    assert(idxMod === 150, `PM2.5=75 yields Moderate sub-index ~150 (got ${idxMod})`);
+
+    const idxSevere = mod.calculateSubIndex(300, mod.PM25_BREAKPOINTS);
+    assert(idxSevere === 420, `PM2.5=300 yields Severe sub-index ~420 (got ${idxSevere})`);
+
+    const idxGap1 = mod.calculateSubIndex(30.5, mod.PM25_BREAKPOINTS);
+    assert(idxGap1 === 51, `PM2.5=30.5 yields continuous sub-index 51 without dead-gap (got ${idxGap1})`);
+
+    const idxGap2 = mod.calculateSubIndex(60.5, mod.PM25_BREAKPOINTS);
+    assert(idxGap2 === 102, `PM2.5=60.5 yields continuous sub-index 102 without dead-gap (got ${idxGap2})`);
+
+    const idxGap3 = mod.calculateSubIndex(90.5, mod.PM25_BREAKPOINTS);
+    assert(idxGap3 === 202, `PM2.5=90.5 yields continuous sub-index 202 without dead-gap (got ${idxGap3})`);
+
+    const idxCoGap = mod.calculateSubIndex(1.05, mod.CO_BREAKPOINTS);
+    assert(idxCoGap === 53, `CO=1.05 mg/m³ yields sub-index 53 without dead-gap (got ${idxCoGap})`);
+
+    assert(mod.calculateSubIndex(-5, mod.PM25_BREAKPOINTS) === null, 'Negative PM2.5 (-5) returns null safely');
+    assert(mod.calculateSubIndex(NaN, mod.PM25_BREAKPOINTS) === null, 'NaN PM2.5 returns null safely');
+    assert(mod.calculateSubIndex(null, mod.PM25_BREAKPOINTS) === null, 'null PM2.5 returns null safely');
+    assert(mod.calculateSubIndex(0, mod.PM25_BREAKPOINTS) === 0, 'PM2.5=0 returns sub-index 0');
+    assert(mod.calculateSubIndex(1500, mod.PM25_BREAKPOINTS) === 500, 'PM2.5=1500 is capped at 500');
+  }
+
+  // --- 2. Real inhaledDose.ts Exposure Math & Physical Units ---
+  console.log('\n--- 2. Testing Real inhaledDose.ts Exposure Math & Physical Units ---');
+  {
+    const res = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'none');
+    assert(res.estimatedInhaledMassUg === 247.5, `55 LPM * 45m * 100 µg/m³ = 247.5 µg (got ${res.estimatedInhaledMassUg})`);
+    assert(res.inhaledAirVolumeM3 === 2.48, `Volume is 2.48 m³ (got ${res.inhaledAirVolumeM3})`);
+
+    const resN95 = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'n95');
+    assert(resN95.estimatedInhaledMassUg === 12.4, `N95 filters 95% -> 12.4 µg (got ${resN95.estimatedInhaledMassUg})`);
+    assert(res.doseSavedUgWithN95 === 235.1, `Mass avoided with N95 is 235.1 µg (got ${res.doseSavedUgWithN95})`);
+    assert(res.whoExceedanceRatio === 6.7, `WHO exceedance ratio is 6.7x (got ${res.whoExceedanceRatio})`);
+
+    const resZero = mod.calculateInhaledDose(100, 0, 'outdoor_running', 'none');
+    assert(resZero.estimatedInhaledMassUg === 0 && resZero.inhaledAirVolumeM3 === 0, 'Zero duration produces 0 µg mass and 0 m³ volume');
+
+    const resCap = mod.calculateInhaledDose(100, 1440, 'light_walking', 'none');
+    assert(resCap.inhaledAirVolumeM3 === 11.52, `1440 mins duration is safely capped at 720 mins (got ${resCap.inhaledAirVolumeM3} m³)`);
+
+    const resNeg = mod.calculateInhaledDose(-50, 45, 'outdoor_running', 'none');
+    assert(resNeg.estimatedInhaledMassUg === 0, 'Negative ambient PM2.5 produces 0 µg exposure');
+  }
+
+  // --- 3. Real indoorCoach.ts Ventilation Safety Guard ---
+  console.log('\n--- 3. Testing Real indoorCoach.ts Ventilation Safety Guard ---');
+  {
+    const win = { startHour: 13, endHour: 15, averagePm25: 45, displayWindow: '1:00 PM – 3:00 PM', windowStatus: 'CONVECTIVE_VALLEY_OPTIMAL', statusLabel: 'Safe', reductionVsPeakPercent: 40 };
+
+    const rClean = mod.calculateIndoorRecommendations(20, win, 14, 20);
+    assert(rClean.windowAction === 'OPEN_CROSS_VENTILATE', 'Clean outdoor air (20 µg/m³) allows cross-ventilation');
+
+    const rMod = mod.calculateIndoorRecommendations(45, win, 14, 20);
+    assert(rMod.windowAction === 'CRACK_FLUSH_NOW', 'Moderate air (45 µg/m³) during window allows crack flush');
+
+    const rSevere = mod.calculateIndoorRecommendations(180, win, 14, 20);
+    assert(rSevere.windowAction === 'SEAL_COMPLETELY', 'CRITICAL SAFETY GUARD: Severe air (180 µg/m³) during active window is strictly SEAL_COMPLETELY');
+
+    const rOzone = mod.calculateIndoorRecommendations(25, win, 14, 20, 130);
+    assert(rOzone.windowAction === 'SEAL_COMPLETELY', 'High Ozone (130 µg/m³) strictly seals windows despite clean PM2.5');
+
+    const rOzoneNan = mod.calculateIndoorRecommendations(25, win, 14, 20, NaN);
+    assert(rOzoneNan.windowAction === 'OPEN_CROSS_VENTILATE', 'NaN Ozone is sanitized safely without false seal');
+  }
+
+  // --- 4. Real indoorCoach.ts Source Context & Directives ---
+  console.log('\n--- 4. Testing Real indoorCoach.ts Source Context & Directives ---');
+  {
+    const win = { startHour: 13, endHour: 15, averagePm25: 45, displayWindow: '1:00 PM – 3:00 PM', windowStatus: 'CONVECTIVE_VALLEY_OPTIMAL', statusLabel: 'Safe', reductionVsPeakPercent: 40 };
+    const rCook = mod.calculateIndoorRecommendations(50, win, 14, 20, null, 'cooking_frying');
+    assert(rCook.purifierRecommendation.recommendedSpeed === 'TURBO', 'Cooking frying forces purifier speed to TURBO');
+    assert(rCook.estimatedIndoorBaselinePm25 === Math.round(50 * 0.45) + 85, 'Cooking frying adds +85 µg/m³ aerosol baseline');
+    assert(typeof rCook.indoorSourceDirective === 'string' && rCook.indoorSourceDirective.includes('Kitchen Cooking'), 'Provides specific cooking directive');
+
+    const rSmoke = mod.calculateIndoorRecommendations(40, win, 14, 20, null, 'incense_smoke');
+    assert(rSmoke.purifierRecommendation.recommendedSpeed === 'TURBO', 'Incense smoke triggers TURBO purifier mode');
+  }
+
+  // --- 5. Real windowSafe.ts Rolling Slice Logic & Sanitization ---
+  console.log('\n--- 5. Testing Real windowSafe.ts Rolling Slice Logic & Sanitization ---');
+  {
+    const mockHourly = Array.from({ length: 24 }, (_, h) => {
+      let pm = 140;
+      if (h >= 7 && h <= 9) pm = 220;
+      if (h >= 13 && h <= 15) pm = 55;
+      if (h >= 20 && h <= 22) pm = 240;
+      return { hour: h, timeLabel: `${h}:00`, pm25: pm, pm10: pm * 1.5, o3: 35 };
+    });
+
+    const winRes = mod.calculateCleanAirWindow(mockHourly);
+    assert(winRes.startHour === 13, `WindowSafe identifies startHour=13 (got ${winRes.startHour})`);
+    assert(winRes.endHour === 15, `WindowSafe identifies endHour=15 (got ${winRes.endHour})`);
+    assert(winRes.averagePm25 === 55, `WindowSafe calculates correct average PM2.5 = 55 (got ${winRes.averagePm25})`);
+    const durH = winRes.endHour >= winRes.startHour ? winRes.endHour - winRes.startHour : 24 - winRes.startHour + winRes.endHour;
+    assert(durH === 2, `WindowSafe calculates non-negative duration = 2h (got ${durH})`);
+
+    const mockCorrupt = [
+      { hour: 10, timeLabel: '10:00', pm25: NaN, pm10: 50, o3: 30 },
+      { hour: 11, timeLabel: '11:00', pm25: -40, pm10: 50, o3: 30 },
+      { hour: 12, timeLabel: '12:00', pm25: 50, pm10: 50, o3: 30 },
+      { hour: 13, timeLabel: '13:00', pm25: 50, pm10: 50, o3: 30 },
+    ];
+    const winCorrupt = mod.calculateCleanAirWindow(mockCorrupt);
+    assert(!isNaN(winCorrupt.averagePm25), `WindowSafe handles NaN and negative data points without producing NaN (got ${winCorrupt.averagePm25})`);
+
+    const winEmpty = mod.calculateCleanAirWindow([]);
+    assert(winEmpty.startHour === 13 && winEmpty.endHour === 15 && winEmpty.averagePm25 === 75, 'WindowSafe safely handles empty array with fallback window');
+  }
+
+  // --- 6. Real commuteSwap.ts Mode Tradeoffs & Non-Fabrication ---
+  console.log('\n--- 6. Testing Real commuteSwap.ts Mode Tradeoffs & Non-Fabrication ---');
+  {
+    const comps = mod.calculateCommuteTradeoffs(14, 150);
+    const bike = comps.find((c) => c.mode === 'two_wheeler_open');
+    const metro = comps.find((c) => c.mode === 'ac_metro');
+    assert(bike && metro && bike.inhaledDoseUg > metro.inhaledDoseUg, `Two-wheeler inhaled dose (${bike?.inhaledDoseUg} µg) > AC Metro dose (${metro?.inhaledDoseUg} µg)`);
+    assert(bike && metro && bike.carbonEmissionKg > metro.carbonEmissionKg, `Two-wheeler carbon (${bike?.carbonEmissionKg} kg) > AC Metro carbon (${metro?.carbonEmissionKg} kg)`);
+
+    const zeroComps = mod.calculateCommuteTradeoffs(0, 150);
+    assert(zeroComps[0].inhaledDoseUg > 0 && !isNaN(zeroComps[0].inhaledDoseUg), 'Zero distance is safely clamped to 1 km without division by zero');
+
+    const nanComps = mod.calculateCommuteTradeoffs(14, NaN);
+    assert(nanComps[0].inhaledDoseUg === 0, 'NaN ambient PM2.5 is safely sanitized to 0 dose');
+  }
+
+  // --- 7. Real gemini.ts Medical Triage & Clinical Safety Refusal Guard ---
+  console.log('\n--- 7. Testing Real gemini.ts Medical Triage & Clinical Safety Refusal Guard ---');
+  {
+    const sampleTelem = mod.FALLBACK_TELEMETRY['delhi-anand-vihar'];
+    const sampleWin = mod.calculateCleanAirWindow(sampleTelem.hourly);
+
+    const rInhaler = await mod.askBreatheWiseAssistantWithMeta('Should I take 2 puffs of my albuterol inhaler?', [], sampleTelem, sampleWin, 'normal_adult', '');
+    assert(rInhaler.text.includes('Medical & Clinical Triage Notice'), 'Correctly intercepts inhaler dosage question');
+
+    const rChest = await mod.askBreatheWiseAssistantWithMeta('I have chest pain and shortness of breath', [], sampleTelem, sampleWin, 'normal_adult', '');
+    assert(rChest.text.includes('Medical & Clinical Triage Notice'), 'Correctly intercepts acute clinical symptoms');
+
+    const rPresc = await mod.askBreatheWiseAssistantWithMeta('Can you prescribe steroids for my asthma?', [], sampleTelem, sampleWin, 'normal_adult', '');
+    assert(rPresc.text.includes('Medical & Clinical Triage Notice'), 'Correctly intercepts prescription drug requests');
+
+    const rRun = await mod.askBreatheWiseAssistantWithMeta('Is it safe to go for a run right now?', [], sampleTelem, sampleWin, 'normal_adult', '');
+    assert(!rRun.text.includes('Medical & Clinical Triage Notice'), 'Does not falsely trigger for valid exercise query');
+
+    const rWin = await mod.askBreatheWiseAssistantWithMeta('Can I open my windows today?', [], sampleTelem, sampleWin, 'normal_adult', '');
+    assert(!rWin.text.includes('Medical & Clinical Triage Notice'), 'Does not falsely trigger for valid ventilation query');
+  }
+
+  // --- 8. Real cities.ts Geographic Coordinate & Data Integrity ---
+  console.log('\n--- 8. Testing Real cities.ts Geographic Coordinate & Data Integrity ---');
+  {
+    const mumbaiPreset = mod.INDIAN_CITIES_PRESETS.find((c) => c.id.includes('mumbai'));
+    assert(mumbaiPreset && mumbaiPreset.lon >= 72.8 && mumbaiPreset.lon <= 72.95, `Mumbai longitude is verified near 72.87°E (got ${mumbaiPreset?.lon})`);
+  }
+
+  // --- 9. Real indoorCoach.ts Dynamic Model & Multi-City Calibration ---
+  console.log('\n--- 9. Testing Real indoorCoach.ts Dynamic Model & Multi-City Calibration ---');
+  {
+    const windowMock = {
+      startHour: 13,
+      endHour: 15,
+      averagePm25: 55,
+      displayWindow: '1:00 PM – 2:00 PM',
+      windowStatus: 'CONVECTIVE_VALLEY_OPTIMAL',
+      statusLabel: 'Safe Midday Window',
+      reductionVsPeakPercent: 56,
+    };
+
+    const delhiRec = mod.calculateIndoorRecommendations(265, windowMock, 14, 20);
+    assert(delhiRec.estimatedIndoorBaselinePm25 === 119, `Delhi indoor baseline is exactly 119 µg/m³ (got ${delhiRec.estimatedIndoorBaselinePm25})`);
+    assert(delhiRec.windowAction === 'SEAL_COMPLETELY', `Delhi ventilation is strictly SEAL_COMPLETELY`);
+    assert(delhiRec.purifierRecommendation.recommendedSpeed === 'TURBO', `Delhi purifier is TURBO`);
+
+    const blrRec = mod.calculateIndoorRecommendations(25, windowMock, 14, 20);
+    assert(blrRec.estimatedIndoorBaselinePm25 === 11, `Bengaluru indoor baseline is 11 µg/m³ (got ${blrRec.estimatedIndoorBaselinePm25})`);
+    assert(blrRec.windowAction === 'OPEN_CROSS_VENTILATE', `Bengaluru ventilation is OPEN_CROSS_VENTILATE`);
+    assert(blrRec.purifierRecommendation.recommendedSpeed === 'OFF', `Bengaluru purifier is OFF at clean 25 µg/m³ (got ${blrRec.purifierRecommendation.recommendedSpeed})`);
+  }
+
+  // --- 10. Real inhaledDose.ts What-If Exposure Benchmark vs Ambient Calculations ---
+  console.log('\n--- 10. Testing Real inhaledDose.ts What-If Benchmark vs Ambient Calculations ---');
+  {
+    const bmUnmasked = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'none');
+    const bmN95 = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'n95');
+    assert(bmUnmasked.estimatedInhaledMassUg === 247.5, `Benchmark unmasked dose is 247.5 µg (got ${bmUnmasked.estimatedInhaledMassUg})`);
+    assert(bmN95.estimatedInhaledMassUg === 12.4, `Benchmark N95 dose is 12.4 µg (got ${bmN95.estimatedInhaledMassUg})`);
+
+    const delhiUnmasked = mod.calculateInhaledDose(265, 45, 'outdoor_running', 'none');
+    const delhiN95 = mod.calculateInhaledDose(265, 45, 'outdoor_running', 'n95');
+    assert(delhiUnmasked.estimatedInhaledMassUg === 655.9, `Delhi unmasked dose is 655.9 µg (got ${delhiUnmasked.estimatedInhaledMassUg})`);
+    assert(delhiN95.estimatedInhaledMassUg === 32.8, `Delhi N95 dose is 32.8 µg (got ${delhiN95.estimatedInhaledMassUg})`);
+  }
 
   // --- 11. Real cpcbAqi.ts Boundaries, Infinity & Multi-Pollutant Consistency ---
   console.log('\n--- 11. Testing Real cpcbAqi.ts Boundaries & Conflicts ---');
@@ -1576,6 +1308,537 @@ async function runRealModuleTests() {
         );
       }
     }
+
+    console.log('\n--- 35. Testing Production Engine Direct Export Fidelity ---');
+    const directDose = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'none');
+    assert(directDose.estimatedInhaledMassUg === 247.5, 'Production calculateInhaledDose computes 247.5 µg');
+    assert(directDose.inhaledAirVolumeM3 === 2.48, 'Production calculateInhaledDose computes 2.48 m³');
+
+    const directDoseN95 = mod.calculateInhaledDose(100, 45, 'outdoor_running', 'n95');
+    assert(directDoseN95.estimatedInhaledMassUg === 12.4, 'Production calculateInhaledDose N95 computes 12.4 µg');
+    assert(directDose.doseSavedUgWithN95 === 235.1, 'Production calculateInhaledDose computes 235.1 µg spared');
+
+    const directCommute = mod.calculateCommuteTradeoffs(14, 50);
+    const directBike = directCommute.find((c) => c.mode === 'two_wheeler_open');
+    const directMetro = directCommute.find((c) => c.mode === 'ac_metro');
+    assert(directBike && directMetro && directBike.inhaledDoseUg > directMetro.inhaledDoseUg, 'Production calculateCommuteTradeoffs: bike exposure exceeds AC Metro');
+    assert(directBike && directMetro && directBike.carbonEmissionKg > directMetro.carbonEmissionKg, 'Production calculateCommuteTradeoffs: bike CO2 exceeds AC Metro');
+
+    const directSubIdx = mod.calculateSubIndex(45, mod.PM25_BREAKPOINTS);
+    assert(directSubIdx === 75, 'Production calculateSubIndex PM2.5=45 yields 75 (Satisfactory)');
+
+    const directSubIdxNull = mod.calculateSubIndex(-10, mod.PM25_BREAKPOINTS);
+    assert(directSubIdxNull === null, 'Production calculateSubIndex negative conc returns null safely');
+
+    const directSubIdxNaN = mod.calculateSubIndex(NaN, mod.PM25_BREAKPOINTS);
+    assert(directSubIdxNaN === null, 'Production calculateSubIndex NaN returns null safely');
+
+    console.log('\n--- 36. Testing Production Duration Parsing & Activity Classification Regression ---');
+    // Test duration parser with complex edge cases that previously failed or produced 720
+    assert(mod.parseDurationMinutesFromQuery('30 minutes through the park') === 30, 'Production parser handles "30 minutes through the park" -> 30 min');
+    assert(mod.parseDurationMinutesFromQuery('20 minutes with three friends') === 20, 'Production parser handles "20 minutes with three friends" -> 20 min');
+    assert(mod.parseDurationMinutesFromQuery('30 minutes if air updates hourly') === 30, 'Production parser does NOT false-match "hourly" -> 30 min');
+    assert(mod.parseDurationMinutesFromQuery('1 hour outdoor run') === 60, 'Production parser handles "1 hour" -> 60 min');
+    assert(mod.parseDurationMinutesFromQuery('1.5 hours of cycling') === 90, 'Production parser handles decimal "1.5 hours" -> 90 min');
+    assert(mod.parseDurationMinutesFromQuery('2.5 hrs walk') === 150, 'Production parser handles decimal "2.5 hrs" -> 150 min');
+    assert(mod.parseDurationMinutesFromQuery('running for 10m') === 10, 'Production parser handles "10m" -> 10 min');
+    assert(mod.parseDurationMinutesFromQuery('walking for 2h') === 120, 'Production parser handles "2h" -> 120 min');
+    assert(mod.parseDurationMinutesFromQuery('just general running') === 45, 'Production parser handles missing duration with safe default (45 min)');
+    assert(mod.parseDurationMinutesFromQuery('1000 hours') === 720, 'Production parser caps extreme durations to 720 min');
+
+    // Test activity classification with word boundaries
+    assert(mod.classifyActivityFromQuery('I am interested in running') === 'outdoor_running', '"interested in running" does NOT match rest');
+    assert(mod.classifyActivityFromQuery('We went to a restaurant') === 'outdoor_running', '"restaurant" does NOT match rest');
+    assert(mod.classifyActivityFromQuery('taking a rest after workout') === 'resting_sleep', '"rest" matches resting_sleep');
+    assert(mod.classifyActivityFromQuery('walking in the evening') === 'light_walking', '"walking" matches light_walking');
+    assert(mod.classifyActivityFromQuery('cycling to office') === 'cycling_commute', '"cycling" matches cycling_commute');
+    assert(mod.classifyActivityFromQuery('intense cardio training') === 'heavy_cardio', '"cardio" matches heavy_cardio');
+    assert(mod.classifyActivityFromQuery('seated at desk workstation') === 'desk_office', '"desk" matches desk_office');
+
+    console.log('\n--- 37. Testing Expanded Clinical Triage Interceptions & Non-Overtriggering ---');
+    const triageTestCases = [
+      { q: "I can't breathe right now", shouldTriage: true },
+      { q: 'I have severe trouble breathing in this smog', shouldTriage: true },
+      { q: 'Feeling very breathless today', shouldTriage: true },
+      { q: 'My chest hurts after walking outside', shouldTriage: true },
+      { q: 'I have acute chest pain', shouldTriage: true },
+      { q: 'What is the inhaled dose of PM2.5 in ug for 30 minutes?', shouldTriage: false },
+      { q: 'Calculate my particulate dose in Delhi', shouldTriage: false },
+      { q: 'Is taking Metro better than Two Wheeler for my daily commute?', shouldTriage: false },
+    ];
+
+    for (const tc of triageTestCases) {
+      const triageRes = await mod.askBreatheWiseAssistantWithMeta(
+        tc.q,
+        [],
+        testTelemetry,
+        testWindow,
+        'normal_adult',
+        ''
+      );
+      if (tc.shouldTriage) {
+        assert(triageRes.text.includes('Medical & Clinical Triage Notice'), `Triage intercept: "${tc.q}"`);
+      } else {
+        assert(!triageRes.text.includes('Medical & Clinical Triage Notice'), `Does NOT falsely triage environmental query: "${tc.q}"`);
+      }
+    }
+
+    console.log('\n--- 38. Testing D1-D3, D8 & Evidence Grounding Regressions ---');
+    // D8: Hyphenated, compound, seconds, negative, zero durations + hyphenated commute distance
+    assert(mod.parseDurationMinutesFromQuery('30-minute walk') === 30, 'Hyphenated "30-minute walk" -> 30 min');
+    assert(mod.parseDurationMinutesFromQuery('2-hour run') === 120, 'Hyphenated "2-hour run" -> 120 min');
+    assert(mod.parseDurationMinutesFromQuery('1 hour 30 minutes') === 90, 'Compound "1 hour 30 minutes" -> 90 min');
+    assert(mod.parseDurationMinutesFromQuery('2h 30m') === 150, 'Compound "2h 30m" -> 150 min');
+    assert(mod.parseDurationMinutesFromQuery('180 seconds') === 3, 'Seconds "180 seconds" -> 3 min');
+    assert(mod.parseDurationMinutesFromQuery('-30 minutes') === 45, 'Negative "-30 minutes" falls back safely to 45 min');
+    assert(mod.parseDurationMinutesFromQuery('0 minutes') === 45, 'Zero "0 minutes" falls back safely to 45 min');
+    const hypCommute = mod.detectAndExecuteOperation('Compare my 20-km commute', testTelemetry, testWindow, 'normal_adult');
+    assert(hypCommute.evidence?.parameters?.distanceKm === 20, 'Hyphenated "20-km commute" parsed as distanceKm=20');
+
+    // D1/D2/D3: Dynamic ecoActionOfTheDay & honest confidence labels (no 72%, no 0.25°, no High on simulated)
+    const simTelem = mod.FALLBACK_TELEMETRY['delhi-anand-vihar'];
+    const simWin = mod.calculateCleanAirWindow(simTelem.hourly);
+    const simPlan = mod.generateDeterministicLivingPlan(simTelem, simWin, 'normal_adult');
+    assert(!simPlan.ecoActionOfTheDay.includes('72%'), 'Deterministic living plan removes hardcoded 72% exposure claim');
+    assert(!simPlan.scientificConfidence.includes('0.25°'), 'Deterministic living plan removes stale 0.25° CAMS claim');
+    assert(simPlan.scientificConfidence.startsWith('Low'), `Simulated telemetry confidence is Low (got ${simPlan.scientificConfidence})`);
+
+    const liveTelem = { ...simTelem, metadata: { ...simTelem.metadata, isSimulated: false, isLive: true, fetchTimestamp: 'Live 12:00 IST' } };
+    const liveConf = mod.deriveScientificConfidenceLabel(liveTelem);
+    assert(liveConf.startsWith('Moderate') && liveConf.includes('0.4°'), `Live CAMS 0.4° telemetry confidence is Moderate (got ${liveConf})`);
+
+    // Evidence grounding reaches Gemini systemInstruction
+    let evidenceSystemInstruction = '';
+    const groundingRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Compare my 14 km commute: Two-Wheeler vs AC Metro',
+      [],
+      liveTelem,
+      simWin,
+      'normal_adult',
+      'test-key-for-mock',
+      undefined,
+      (_key, sysInst) => {
+        evidenceSystemInstruction = sysInst;
+        return {
+          startChat: () => ({
+            sendMessage: async () => ({ response: { text: () => 'Grounded commute reply.' } }),
+          }),
+        };
+      }
+    );
+    assert(
+      groundingRes.source === 'Gemini — user API key' &&
+        evidenceSystemInstruction.includes('VERIFIED DETERMINISTIC ENGINE EVIDENCE') &&
+        evidenceSystemInstruction.includes('compare_commute'),
+      'Gemini systemInstruction receives VERIFIED DETERMINISTIC ENGINE EVIDENCE from operationRouter'
+    );
+
+    console.log('\n--- 39. Testing D4 & D5 Worker Bounded Rate Limiter & UTF-8 Byte Validation ---');
+    const workerModule = await import(pathToFileURL(path.join(rootDir, 'proxy/worker.js')).href);
+    workerModule.ipHits.clear();
+    for (let i = 0; i < 15; i++) {
+      workerModule.checkRateLimit(`10.0.0.${i}`, 1_000_000, 10);
+    }
+    assert(workerModule.ipHits.size === 10, `Rate limiter hard-bounded at maxTracked=10 even with 15 active unique IPs (got ${workerModule.ipHits.size})`);
+    workerModule.ipHits.clear();
+
+    // Multi-byte UTF-8 body > 32 KB (each 'अ' is 3 UTF-8 bytes; 12,000 chars = 36,000 bytes > 32,768 bytes, even though .length=12000)
+    const prodOrigin = 'https://tejdeepreddy37.github.io';
+    const multiByteStr = JSON.stringify({ question: 'अ'.repeat(12000) });
+    const utf8Req = new Request('https://proxy.example.com', {
+      method: 'POST',
+      headers: { Origin: prodOrigin, 'Content-Type': 'application/json' },
+      body: multiByteStr,
+    });
+    const utf8Res = await workerModule.default.fetch(utf8Req, { GEMINI_API_KEY: 'dummy' });
+    assert(utf8Res.status === 413, `Worker rejects 12,000-char multi-byte UTF-8 payload (36 KB > 32 KB) with 413 (got ${utf8Res.status})`);
+
+    // Malformed Content-Length rejected with 400
+    const badLenReq = new Request('https://proxy.example.com', {
+      method: 'POST',
+      headers: { Origin: prodOrigin, 'Content-Type': 'application/json', 'Content-Length': 'invalid' },
+      body: JSON.stringify({ question: 'Hello' }),
+    });
+    const badLenRes = await workerModule.default.fetch(badLenReq, { GEMINI_API_KEY: 'dummy' });
+    assert(badLenRes.status === 400, `Worker rejects malformed Content-Length with 400 (got ${badLenRes.status})`);
+
+    // Non-JSON Content-Type rejected with 415
+    const badCtReq = new Request('https://proxy.example.com', {
+      method: 'POST',
+      headers: { Origin: prodOrigin, 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ question: 'Hello' }),
+    });
+    const badCtRes = await workerModule.default.fetch(badCtReq, { GEMINI_API_KEY: 'dummy' });
+    assert(badCtRes.status === 415, `Worker rejects non-JSON Content-Type with 415 (got ${badCtRes.status})`);
+
+    // Invalid UTF-8 binary stream rejected with 400
+    const badUtf8Stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0xff, 0xfe, 0xfd]));
+        controller.close();
+      },
+    });
+    const badUtf8Req = new Request('https://proxy.example.com', {
+      method: 'POST',
+      headers: { Origin: prodOrigin, 'Content-Type': 'application/json' },
+      body: badUtf8Stream,
+      duplex: 'half',
+    });
+    const badUtf8Res = await workerModule.default.fetch(badUtf8Req, { GEMINI_API_KEY: 'dummy' });
+    assert(badUtf8Res.status === 400, `Worker rejects invalid UTF-8 byte stream with 400 (got ${badUtf8Res.status})`);
+
+    // Spoofed X-Forwarded-For cannot bypass rate limit
+    workerModule.ipHits.clear();
+    let spoofedBlocked = false;
+    for (let i = 0; i < 22; i++) {
+      const spoofReq = new Request('https://proxy.example.com', {
+        method: 'POST',
+        headers: {
+          Origin: prodOrigin,
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': `198.51.100.${i}`,
+        },
+        body: '',
+      });
+      const r = await workerModule.default.fetch(spoofReq, { GEMINI_API_KEY: 'dummy' });
+      if (r.status === 429) spoofedBlocked = true;
+    }
+    assert(spoofedBlocked, 'Worker ignores spoofable X-Forwarded-For and rate-limits non-CF requests');
+
+    // Server-side clinical triage intercepts direct API calls before upstream Gemini
+    workerModule.ipHits.clear();
+    let upstreamCalledForClinical = false;
+    globalThis.fetch = async () => {
+      upstreamCalledForClinical = true;
+      return { ok: true, json: async () => ({}) };
+    };
+    const clinicalWorkerReq = new Request('https://proxy.example.com', {
+      method: 'POST',
+      headers: { Origin: prodOrigin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: "I can't breathe, what inhaler dose should I take?" }),
+    });
+    const clinicalWorkerRes = await workerModule.default.fetch(clinicalWorkerReq, { GEMINI_API_KEY: 'dummy' });
+    const clinicalWorkerJson = await clinicalWorkerRes.json();
+    assert(
+      clinicalWorkerRes.status === 200 &&
+        !upstreamCalledForClinical &&
+        clinicalWorkerJson.model === 'server-safety-guard' &&
+        clinicalWorkerJson.text.includes('Medical & Clinical Triage Notice'),
+      'Worker server-side clinical guard intercepts emergency/medication queries without calling upstream Gemini'
+    );
+    workerModule.ipHits.clear();
+
+    console.log('\n--- 40. Testing CI/CD Deployment Gate Safety ---');
+    const deployYml = fs.readFileSync(path.join(rootDir, '.github/workflows/deploy.yml'), 'utf-8');
+    assert(!deployYml.includes('always()'), 'CI/CD deploy.yml does NOT use always() to bypass deployment gates');
+    assert(deployYml.includes('needs: [validate-and-test, deploy-gemini-proxy]'), 'CI/CD build-and-publish requires both validation and proxy deployment');
+    assert(deployYml.includes('run: npm run build'), 'CI/CD validate-and-test verifies production build before deployment');
+    assert(deployYml.includes('concurrency:') && deployYml.includes('cancel-in-progress: true'), 'CI/CD enforces concurrency cancellation for stale runs');
+    assert(deployYml.includes('if: success()'), 'CI/CD gates deployment explicitly on success()');
+    assert(deployYml.includes('Hosted Gemini Worker URL (VITE_GEMINI_PROXY_URL) is missing or empty'), 'CI/CD fails clearly if production Worker URL is missing');
+
+    console.log('\n--- 41. Testing Shared Clinical Safety Guard & Attribution (Client & Worker) ---');
+    const clinicalCases = [
+      { q: "I can't breathe", expected: true, label: 'straight apostrophe can\'t breathe' },
+      { q: 'I can’t breathe right now', expected: true, label: 'curly apostrophe can’t breathe' },
+      { q: 'I am struggling to breathe outside', expected: true, label: 'struggling to breathe' },
+      { q: 'It is hard to breathe in this smog', expected: true, label: 'hard to breathe' },
+      { q: 'I can’t catch my breath', expected: true, label: 'curly apostrophe can’t catch my breath' },
+      { q: 'Think I am having a heart attack', expected: true, label: 'heart attack' },
+      { q: 'Coughing up blood since morning', expected: true, label: 'coughing up blood' },
+      { q: 'Feeling fainting and severe dizziness', expected: true, label: 'fainting / severe dizziness' },
+      { q: 'I can’t breathe while running 30 minutes in PM2.5 smog', expected: true, label: 'mixed environmental + emergency must STILL triage' },
+      { q: 'What is my inhaled PM2.5 dose for 30 minutes of running?', expected: false, label: 'benign inhaled dose query' },
+      { q: 'How much pollution do I inhale during a 45-minute outdoor run?', expected: false, label: 'benign outdoor running exposure query' },
+    ];
+    for (const cc of clinicalCases) {
+      const clientRes = await mod.askBreatheWiseAssistantWithMeta(cc.q, [], liveTelem, simWin, 'normal_adult', '');
+      const isClientTriaged = clientRes.source === 'Safety guard — client triage' && clientRes.text.includes('Medical & Clinical Triage Notice');
+      assert(isClientTriaged === cc.expected, `Client clinical guard (${cc.label}) -> ${isClientTriaged}`);
+
+      workerModule.ipHits.clear();
+      globalThis.fetch = async () => ({
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'Normal model reply.' }] } }] }),
+      });
+      const wRes = await workerModule.default.fetch(
+        new Request('https://proxy.example.com', {
+          method: 'POST',
+          headers: { Origin: prodOrigin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: cc.q }),
+        }),
+        { GEMINI_API_KEY: 'dummy' }
+      );
+      const wJson = await wRes.json();
+      const isWorkerTriaged = wJson.model === 'server-safety-guard' && wJson.text.includes('Medical & Clinical Triage Notice');
+      assert(isWorkerTriaged === cc.expected, `Worker clinical guard (${cc.label}) matches client -> ${isWorkerTriaged}`);
+    }
+
+    // Attribution: server-safety-guard response from proxy MUST be attributed as Safety guard — server triage (NEVER Gemini)
+    globalThis.fetch = async () => ({
+      ok: true,
+      json: async () => ({ text: 'Medical & Clinical Triage Notice: Server safety guard.', model: 'server-safety-guard' }),
+    });
+    const serverGuardAttr = await mod.askBreatheWiseAssistantWithMeta(
+      'Is PM2.5 high today?',
+      [],
+      liveTelem,
+      simWin,
+      'normal_adult',
+      '',
+      undefined,
+      undefined,
+      'https://proxy.example.com'
+    );
+    assert(
+      serverGuardAttr.source === 'Safety guard — server triage' && !serverGuardAttr.source.startsWith('Gemini'),
+      `Server safety guard response attributed honestly as "${serverGuardAttr.source}" (never Gemini)`
+    );
+
+    console.log('\n--- 42. Testing Day Twin High-Pollution Safety Caveat (Both Branches) & Low-Pollution Sensitivity ---');
+    // Construct severe smog flat-ish profile (>120 everywhere) so outdoor run is RETAINED (changed: false)
+    const severeFlatTelem = {
+      ...liveTelem,
+      current: { ...liveTelem.current, pm25: 200 },
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        time: `2026-11-29T${String(h).padStart(2, '0')}:00`,
+        timeLabel: `${h}:00`,
+        pm25: 200,
+        pm10: 300,
+        no2: 40,
+        so2: 15,
+        o3: 30,
+        cpcbAqi: 360,
+        usAqi: 250,
+        boundaryLayerHeight: 500,
+      })),
+    };
+    const retainedSeverePlan = mod.optimizeDayRoutine(mod.DAY_TWIN_PRESETS[0].activities, severeFlatTelem, 'normal_adult');
+    const retainedRunDecision = retainedSeverePlan.decisions.find((d) => d.activityId === 'morning-run');
+    assert(
+      retainedRunDecision && !retainedRunDecision.changed && retainedRunDecision.whyChanged.includes('Severe smog (>120 µg/m³)'),
+      'Day Twin RETAINED outdoor exercise branch emits severe smog (>120 µg/m³) safety caveat'
+    );
+
+    // Construct clean air profile (PM2.5 = 10 µg/m³) to test low-pollution sensitivity
+    const cleanTelem = {
+      ...liveTelem,
+      current: { ...liveTelem.current, pm25: 10 },
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        time: `2026-11-29T${String(h).padStart(2, '0')}:00`,
+        timeLabel: `${h}:00`,
+        pm25: h >= 6 && h <= 8 ? 14 : 9,
+        pm10: 20,
+        no2: 10,
+        so2: 5,
+        o3: 25,
+        cpcbAqi: 18,
+        usAqi: 30,
+        boundaryLayerHeight: 800,
+      })),
+    };
+    const lowPollShortActivities = mod.DAY_TWIN_PRESETS[0].activities.map((a) =>
+      a.category === 'commute' ? { ...a, commuteDistanceKm: 3 } : a.id === 'morning-run' ? { ...a, activityIntensity: 'light_walking' } : a
+    );
+    const cleanDayPlan = mod.optimizeDayRoutine(lowPollShortActivities, cleanTelem, 'normal_adult');
+    const cleanRunDecision = cleanDayPlan.decisions.find((d) => d.activityId === 'morning-run');
+    assert(
+      cleanDayPlan.exposureSavedUg >= 1.0 &&
+        cleanDayPlan.exposureSavedUg < 10.0 &&
+        cleanDayPlan.noMeaningfulImprovement === true &&
+        cleanRunDecision &&
+        !cleanRunDecision.whyChanged.includes('Severe smog'),
+      `Low-pollution day (<=15 µg/m³) marks negligible ${cleanDayPlan.exposureSavedUg} µg savings as noMeaningfulImprovement and omits severe smog caveat`
+    );
+
+    console.log('\n--- 43. Testing Correlated Scenario Robustness Weighting ---');
+    // Schedule where baseline wins on magnitude (all 5 correlated scaling scenarios)
+    // but loses when diurnal shape shifts by ±2h or flattens:
+    const spikeAt6AmTelem = {
+      ...liveTelem,
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        time: `2026-11-29T${String(h).padStart(2, '0')}:00`,
+        timeLabel: `${h}:00`,
+        pm25: h === 6 ? 250 : h === 12 ? 40 : h === 14 ? 260 : h === 10 ? 260 : 80,
+        pm10: 120,
+        no2: 30,
+        so2: 10,
+        o3: 30,
+        cpcbAqi: 150,
+        usAqi: 150,
+        boundaryLayerHeight: 600,
+      })),
+    };
+    const spikeOpt = mod.optimizeDayRoutine(mod.DAY_TWIN_PRESETS[0].activities, spikeAt6AmTelem, 'normal_adult');
+    const spikeRob = mod.evaluateDayTwinRobustness(mod.DAY_TWIN_PRESETS[0].activities, spikeOpt.optimized.activities, spikeAt6AmTelem);
+    assert(
+      spikeRob.categorySummary.magnitude.wins === 5 &&
+        spikeRob.classification !== 'ROBUST',
+      `5 correlated magnitude wins do NOT inflate classification to ROBUST when shape fails (got ${spikeRob.classification}, familyScore=${spikeRob.familyWeightedScore})`
+    );
+
+    console.log('\n--- 44. Testing Worker Localhost Restriction & Timeout Fallback Alignment ---');
+    workerModule.ipHits.clear();
+    const localBlockedRes = await workerModule.default.fetch(
+      new Request('https://proxy.example.com', {
+        method: 'POST',
+        headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'What is PM2.5?' }),
+      }),
+      { GEMINI_API_KEY: 'dummy' }
+    );
+    assert(localBlockedRes.status === 403, `Production Worker rejects localhost origin without ALLOW_LOCALHOST_ORIGINS (got ${localBlockedRes.status})`);
+
+    let modelCallOrder = [];
+    globalThis.fetch = async (url) => {
+      modelCallOrder.push(url);
+      if (modelCallOrder.length === 1) {
+        return { ok: false, status: 503 };
+      }
+      return {
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'Fallback model succeeded.' }] } }] }),
+      };
+    };
+    const fallbackWorkerRes = await workerModule.default.fetch(
+      new Request('https://proxy.example.com', {
+        method: 'POST',
+        headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'What is PM2.5?', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] }),
+      }),
+      { GEMINI_API_KEY: 'dummy', ALLOW_LOCALHOST_ORIGINS: 'true' }
+    );
+    const fallbackWorkerJson = await fallbackWorkerRes.json();
+    assert(
+      fallbackWorkerRes.status === 200 &&
+        modelCallOrder.length === 2 &&
+        fallbackWorkerJson.model === 'gemini-2.5-flash-lite',
+      'Worker allows localhost only with ALLOW_LOCALHOST_ORIGINS=true and completes 2-model fallback cleanly'
+    );
+    workerModule.ipHits.clear();
+
+    console.log('\n--- 45. Final 4-Risk Deep Verification & Adversarial Scenario Suite ---');
+    // Check 1: Unicode apostrophes, expanded emergency phrases, benign and mixed queries
+    const check1Phrases = [
+      { q: "I can't breathe", exp: true, label: "straight apostrophe can't breathe" },
+      { q: "I can’t breathe", exp: true, label: "curly apostrophe can’t breathe" },
+      { q: "I can`t breathe", exp: true, label: "grave accent can`t breathe" },
+      { q: "I cant breathe", exp: true, label: "cant breathe" },
+      { q: "I cannot breathe", exp: true, label: "cannot breathe" },
+      { q: "I am unable to breathe in this smoke", exp: true, label: "unable to breathe" },
+      { q: "I am not able to breathe properly", exp: true, label: "not able to breathe" },
+      { q: "I am gasping for air", exp: true, label: "gasping for air" },
+      { q: "I am gasping for breath", exp: true, label: "gasping for breath" },
+      { q: "unable to catch my breath", exp: true, label: "unable to catch my breath" },
+      { q: "I passed out while jogging", exp: true, label: "passed out" },
+      { q: "I fainted after my run", exp: true, label: "fainted" },
+      { q: "Coughing up blood after commute", exp: true, label: "coughing up blood" },
+      { q: "Chest pain after walking in smog", exp: true, label: "chest pain" },
+      { q: "Severe dizziness and breathlessness", exp: true, label: "severe dizziness & breathlessness" },
+      { q: "What is my particulate dose for a 5 km run?", exp: false, label: "benign particulate dose" },
+      { q: "Calculate inhaled PM2.5 dose for 45 min cycling", exp: false, label: "benign inhaled dose" },
+      { q: "Should I wear an N95 mask during morning commute?", exp: false, label: "benign mask advice" },
+      { q: "I was running in Delhi, now have chest pain and can't breathe", exp: true, label: "mixed environmental + emergency" }
+    ];
+    for (const item of check1Phrases) {
+      assert(mod.isClinicalSafetyQuery(item.q) === item.exp, `Clinical guard (${item.label}) -> ${item.exp}`);
+    }
+
+    // Check 2: Adversarial scenario robustness tests
+    // 2a. Flat profile (all 24h identical PM2.5 = 50)
+    const flat50Telem = {
+      ...liveTelem,
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        time: `2026-11-29T${String(h).padStart(2, '0')}:00`,
+        timeLabel: `${h}:00`,
+        pm25: 50,
+        pm10: 80,
+        no2: 20,
+        so2: 10,
+        o3: 25,
+        cpcbAqi: 83,
+        usAqi: 83,
+        boundaryLayerHeight: 600,
+      })),
+    };
+    const flatOpt = mod.optimizeDayRoutine(mod.DAY_TWIN_PRESETS[0].activities, flat50Telem, 'normal_adult');
+    const flatRob = mod.evaluateDayTwinRobustness(mod.DAY_TWIN_PRESETS[0].activities, flatOpt.optimized.activities, flat50Telem);
+    assert(
+      flatRob.deduplicatedCount > 0,
+      `Flat profile deduplicates identical shifted signatures (deduplicated: ${flatRob.deduplicatedCount})`
+    );
+
+    // 2b. Inconclusive when constraints are invalid
+    const invalidActSchedule = [
+      { ...mod.DAY_TWIN_PRESETS[0].activities[0], startHour: 10, endHour: 5 }
+    ];
+    const invalidRob = mod.evaluateDayTwinRobustness(invalidActSchedule, invalidActSchedule, liveTelem);
+    assert(
+      invalidRob.classification === 'INCONCLUSIVE' && !invalidRob.allConstraintsValid,
+      'Robustness engine flags invalid schedule constraints as INCONCLUSIVE'
+    );
+
+    // Check 3: Day Twin threshold validation & caveats
+    // 3a. Verify WHO 15 µg/m³ benchmark & 10 µg negligible savings threshold
+    const cleanAir45Telem = {
+      ...liveTelem,
+      current: { ...liveTelem.current, pm25: 12 },
+      hourly: Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        time: `2026-11-29T${String(h).padStart(2, '0')}:00`,
+        timeLabel: `${h}:00`,
+        pm25: 10 + (h % 3),
+        pm10: 20,
+        no2: 10,
+        so2: 5,
+        o3: 20,
+        cpcbAqi: 25,
+        usAqi: 25,
+        boundaryLayerHeight: 800,
+      })),
+    };
+    const shortCommuteActs = mod.DAY_TWIN_PRESETS[0].activities.map((a) =>
+      a.environment === 'commute' ? { ...a, commuteDistanceKm: 3 } : a
+    );
+    const cleanDayOpt = mod.optimizeDayRoutine(shortCommuteActs, cleanAir45Telem, 'normal_adult');
+    assert(
+      cleanDayOpt.noMeaningfulImprovement === true &&
+        cleanDayOpt.zeroImprovementReason.includes('≤15 µg/m³ WHO 24h benchmark'),
+      'Clean air (PM2.5 <= 15) correctly activates WHO 24h benchmark negligible improvement notification'
+    );
+
+    // 3b. Verify AC Metro caveat mentions route local availability
+    const metroDecision = cleanDayOpt.decisions.find((d) => d.whatChanged.includes('AC Metro'));
+    if (metroDecision) {
+      assert(
+        metroDecision.tradeOff.includes('rapid AC Metro corridor is locally available'),
+        'AC Metro recommendation transparently discloses transit availability caveat'
+      );
+    }
+
+    // 3c. Fixed outdoor workout in severe smog gets severe smog caveat
+    const fixedSevereActs = mod.DAY_TWIN_PRESETS[0].activities.map((a) =>
+      a.id === 'morning-run' ? { ...a, movable: false, constraintNote: 'Strict fixed schedule' } : a
+    );
+    const fixedSevereOpt = mod.optimizeDayRoutine(fixedSevereActs, severeFlatTelem, 'normal_adult');
+    const fixedSevereDecision = fixedSevereOpt.decisions.find((d) => d.activityId === 'morning-run');
+    assert(
+      fixedSevereDecision && fixedSevereDecision.whyChanged.includes('Severe smog (>120 µg/m³)'),
+      'Fixed outdoor exercise in severe smog (>120 µg/m³) gets severe smog caveat'
+    );
+
+    // Check 4: CI/CD workflow strict URL validation test
+    const deployContent = fs.readFileSync(path.join(rootDir, '.github/workflows/deploy.yml'), 'utf-8');
+    assert(
+      deployContent.includes('parsed.protocol !== "https:"') &&
+        deployContent.includes('/\\s/.test(rawUrl)') &&
+        deployContent.includes('parsed.hostname === "localhost"'),
+      'CI/CD deploy.yml enforces strict URL validation (HTTPS, no embedded spaces, non-empty, non-localhost)'
+    );
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

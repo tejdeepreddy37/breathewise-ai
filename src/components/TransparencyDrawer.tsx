@@ -1,17 +1,62 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { ShieldCheck, Database, FileText, X, Atom, CheckCircle2 } from 'lucide-react';
+import { Database, FileText, X, Atom } from 'lucide-react';
 
 export const TransparencyDrawer: React.FC = () => {
   const { telemetry, isTransparencyOpen, setIsTransparencyOpen } = useApp();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isTransparencyOpen) return;
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    // Move focus into the dialog on open
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsTransparencyOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsTransparencyOpen(false);
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [isTransparencyOpen, setIsTransparencyOpen]);
 
   if (!isTransparencyOpen) return null;
@@ -20,9 +65,13 @@ export const TransparencyDrawer: React.FC = () => {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Scientific Methodology and Telemetry Provenance"
+      aria-labelledby="transparency-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setIsTransparencyOpen(false);
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slatecharcoal-900/60 backdrop-blur-xs transition-opacity animate-in fade-in"
     >
       <div className="bg-white w-full max-w-2xl rounded-3xl shadow-elevated border border-cream-200/90 overflow-hidden flex flex-col max-h-[90vh]">
@@ -34,18 +83,20 @@ export const TransparencyDrawer: React.FC = () => {
               <Atom className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slatecharcoal-900 tracking-tight">
+              <h2 id="transparency-dialog-title" className="text-base font-bold text-slatecharcoal-900 tracking-tight">
                 Scientific Methodology & Telemetry Provenance
-              </h3>
+              </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 Verified mathematical engines, transparent data sources, and strict health safety boundaries
               </p>
             </div>
           </div>
           <button
+            ref={closeButtonRef}
+            type="button"
             onClick={() => setIsTransparencyOpen(false)}
             aria-label="Close Methodology Modal"
-            className="text-slate-400 hover:text-slatecharcoal-900 p-2 rounded-xl hover:bg-cream-100 transition-colors cursor-pointer"
+            className="text-slate-400 hover:text-slatecharcoal-900 p-2 rounded-xl hover:bg-cream-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -95,10 +146,10 @@ export const TransparencyDrawer: React.FC = () => {
 
           {/* Core Mathematical Formulations */}
           <div className="space-y-3">
-            <h4 className="font-bold text-slatecharcoal-900 text-xs flex items-center space-x-2">
+            <h3 className="font-bold text-slatecharcoal-900 text-xs flex items-center space-x-2">
               <FileText className="w-4 h-4 text-forest-600" />
               <span>Documented Mathematical Formulations</span>
-            </h4>
+            </h3>
 
             <div className="space-y-3">
               <div className="p-4 rounded-2xl border border-cream-200/80 bg-white space-y-1.5 shadow-2xs">
@@ -161,7 +212,8 @@ export const TransparencyDrawer: React.FC = () => {
         <div className="p-4 sm:p-5 border-t border-cream-200/60 bg-cream-50/50 flex justify-end">
           <button
             onClick={() => setIsTransparencyOpen(false)}
-            className="px-5 py-2.5 bg-forest-600 hover:bg-forest-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            aria-label="Close Methodology Modal"
+            className="px-5 py-2.5 bg-forest-600 hover:bg-forest-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
           >
             Close Methodology Modal
           </button>

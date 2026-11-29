@@ -14,6 +14,20 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { EnvironmentalTelemetry } from '../types/telemetry';
 import { CleanAirWindow, VulnerabilityProfile } from '../types/engines';
 import { GroundedAiLivingPlan, ChatMessage, AiResponseSource } from '../types/ai';
+import { isClinicalSafetyQuery, buildClinicalTriageNotice } from '../../proxy/clinicalGuard.js';
+
+export function deriveScientificConfidenceLabel(telemetry: EnvironmentalTelemetry): string {
+  if (telemetry.metadata.isUnavailable) {
+    return 'Unavailable (Telemetry Offline — Deterministic Engine Safety Only)';
+  }
+  if (telemetry.metadata.isSimulated) {
+    return 'Low (Simulated Regional Baseline — Calibrated Synthetic Profile)';
+  }
+  if (telemetry.metadata.isLive) {
+    return 'Moderate (Copernicus CAMS 0.4° Atmospheric Model & CPCB Calibration)';
+  }
+  return 'Moderate (Cached Atmospheric Baseline & CPCB NAQI Standards)';
+}
 
 // Deterministic rule-based living plan generator (100% reliable offline baseline)
 export function generateDeterministicLivingPlan(
@@ -113,15 +127,14 @@ export function generateDeterministicLivingPlan(
       : pm <= 60
       ? `Brief natural ventilation safe during ${window.displayWindow}. Keep windows sealed during morning and evening rush hours.`
       : 'Maintain closed window envelope and utilize indoor filtration to prevent particulate accumulation.',
-    ecoActionOfTheDay: 'Choosing AC Metro over an open auto-rickshaw for a 14 km commute prevents ~0.88 kg of vehicular CO2 emissions (or ~2.07 kg vs a private AC cab) and avoids up to 72% of inhaled particulate exposure.',
-    scientificConfidence: telemetry.metadata.isSimulated
-      ? 'High (Simulated Regional Model Baseline)'
-      : 'High (Copernicus CAMS 0.25° Model Grid & CPCB NAQI Standards)',
+    ecoActionOfTheDay: 'Choosing AC Metro over an open auto-rickshaw for a 14 km commute prevents ~0.88 kg of vehicular CO2 emissions and significantly reduces direct roadside particulate inhalation.',
+    scientificConfidence: deriveScientificConfidenceLabel(telemetry),
   };
 }
 
 const VALID_EXPOSURE_RISKS = new Set(['SAFE', 'MODERATE', 'HIGH', 'CRITICAL']);
 const AI_TIMEOUT_MS = 10000;
+const PROXY_TIMEOUT_MS = 15000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -429,54 +442,17 @@ export async function askBreatheWiseAssistantWithMeta(
   const pm = typeof telemetry.current.pm25 === 'number' && Number.isFinite(telemetry.current.pm25) ? telemetry.current.pm25 : 0;
 
   // CRITICAL SAFETY GATE: Medical Triage, Clinical Diagnosis & Prescription Refusal
+  // Uses shared clinicalGuard.js (single source of truth with proxy/worker.js).
   // Executes UNCONDITIONALLY before API key evaluation, before network calls, before LLM request.
-  // Distinguishes environmental science calculations ("inhaled dose", "particulate dose", "exposure dose", "commute dose", etc.)
-  // while strictly intercepting medication, drug dosage, prescription inhalers, and acute clinical emergencies.
-  const isEnvironmentalDoseContext =
-    qLower.includes('inhaled') ||
-    qLower.includes('particulate') ||
-    qLower.includes('exposure') ||
-    qLower.includes('pm2.5') ||
-    qLower.includes('pm10') ||
-    qLower.includes('pollution') ||
-    qLower.includes('microgram') ||
-    qLower.includes('µg') ||
-    qLower.includes('ug') ||
-    qLower.includes('commute') ||
-    qLower.includes('daily') ||
-    qLower.includes('routine') ||
-    qLower.includes('calculation') ||
-    qLower.includes('reduction') ||
-    qLower.includes('difference') ||
-    qLower.includes('exercise') ||
-    qLower.includes('running') ||
-    qLower.includes('cycling');
-
-  const isExplicitMedicationDose =
-    Boolean(qLower.match(/\b(drug|pill|tablet|syrup|injection|mg|ml|mcg|prescribed|antibiotic)\b/));
-
-  const hasDoseWord = Boolean(qLower.match(/\bdose\b/));
-  const isClinicalDoseQuery = hasDoseWord && (isExplicitMedicationDose || !isEnvironmentalDoseContext);
-
-  const isClinicalOrMedicationQuery =
-    Boolean(qLower.match(/\b(inhaler|puff|dosage|medication|medicine|steroid|albuterol|budecort|foracort)\b/)) ||
-    Boolean(qLower.match(/\bdiagnos\w*\b/)) ||
-    Boolean(qLower.match(/\bprescri\w*\b/)) ||
-    Boolean(qLower.match(/\bwheez\w*\b/)) ||
-    qLower.includes('asthma attack') ||
-    qLower.includes('chest pain') ||
-    qLower.includes('chest tightness') ||
-    qLower.includes('shortness of breath') ||
-    qLower.includes('difficulty breathing') ||
-    isClinicalDoseQuery;
-
-  if (isClinicalOrMedicationQuery) {
+  if (isClinicalSafetyQuery(question)) {
     const telemetryStatus = isUnavailable
       ? `Live atmospheric readings are currently unavailable for ${telemetry.city}.`
       : `In ${telemetry.city}, current PM2.5 is ${pm} µg/m³ (CPCB NAQI ${telemetry.current.aqi} — ${telemetry.current.aqiCategory}).`;
     return {
-      text: `Medical & Clinical Triage Notice:\nBreatheWise AI is an environmental lifestyle and exposure-reduction assistant, NOT a medical diagnostic or clinical prescribing service.\n\nWe cannot recommend medication dosages, advise on prescription inhaler adjustments, or diagnose clinical symptoms.\n\n• If you are experiencing acute shortness of breath, continuous wheezing, chest tightness, or declining peak flow, please consult your licensed physician or seek emergency medical care immediately.\n• Environmental Safety Advice: ${telemetryStatus} Maintain a sealed indoor envelope with continuous HEPA filtration active, and avoid any outdoor physical exertion.`,
-      source: 'Engine response — AI unavailable',
+      text: buildClinicalTriageNotice(
+        `${telemetryStatus} Maintain a sealed indoor envelope with continuous HEPA filtration active, and avoid any outdoor physical exertion.`
+      ),
+      source: 'Safety guard — client triage',
     };
   }
 
@@ -668,6 +644,10 @@ export async function askBreatheWiseAssistantWithMeta(
     return `In ${telemetry.city} (${provenanceLabel}), current PM2.5 is ${telemetry.current.pm25} µg/m³ and CPCB NAQI is ${telemetry.current.aqi} (${telemetry.current.aqiCategory}, driven by ${telemetry.current.primaryPollutant}). Today's lowest relative exposure window is ${window.displayWindow} (${window.statusLabel}). For your ${profile.replace('_', ' ')} profile, prioritize barrier protection (N95) during rush hours and keep indoor spaces sealed when outdoor PM2.5 exceeds 60 µg/m³.${scenarioNote}`;
   };
 
+  const evidenceBlock = operationEvidence
+    ? `\n\nVERIFIED DETERMINISTIC ENGINE EVIDENCE (from operationRouter: ${operationEvidence.operationName}):\n${JSON.stringify(operationEvidences || operationEvidence, null, 2)}\nGROUNDING DIRECTIVE: You MUST base your numerical calculations, metrics, and comparisons strictly on the verified deterministic engine evidence above. Do not hallucinate or compute conflicting numbers.`
+    : '';
+
   const systemInstruction = `You are BreatheWise AI, an expert Environmental Intelligence and Living Assistant.
 Current verified environmental context for ${telemetry.city}, ${telemetry.state}, India (${telemetry.metadata.latitude.toFixed(4)}°N, ${telemetry.metadata.longitude.toFixed(4)}°E):
 - Data Provenance: ${provenanceLabel} (Provider: ${telemetry.metadata.provider})
@@ -677,7 +657,7 @@ Current verified environmental context for ${telemetry.city}, ${telemetry.state}
 - Lowest Exposure Window: ${window.displayWindow} (${window.statusLabel})
 - Active Vulnerability Profile: ${profile}
 - Ozone Warning: ${window.ozoneRiskWarning || 'None'}
-${scenarioSummary ? `- User Active Scenarios: ${scenarioSummary}` : ''}
+${scenarioSummary ? `- User Active Scenarios: ${scenarioSummary}` : ''}${evidenceBlock}
 
 STRICT RULES:
 1. If PM2.5 > 60 µg/m³ or O3 > 100 µg/m³, NEVER tell the user to open windows or ventilate.
@@ -702,14 +682,18 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
             models: [...ACTIVE_GEMINI_MODELS],
           }),
         }),
-        AI_TIMEOUT_MS,
+        PROXY_TIMEOUT_MS,
         'Hosted Gemini proxy'
       );
       if (proxyRes.ok) {
-        const data = (await proxyRes.json()) as { text?: string };
+        const data = (await proxyRes.json()) as { text?: string; model?: string };
         const hostedText = typeof data?.text === 'string' ? data.text.trim() : '';
         if (hostedText) {
-          return { text: hostedText, source: 'Gemini — hosted service', evidence: operationEvidence, evidences: operationEvidences };
+          const source: AiResponseSource =
+            data?.model === 'server-safety-guard'
+              ? 'Safety guard — server triage'
+              : 'Gemini — hosted service';
+          return { text: hostedText, source, evidence: operationEvidence, evidences: operationEvidences };
         }
       }
     } catch (proxyErr) {

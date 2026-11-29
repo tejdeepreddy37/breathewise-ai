@@ -47,6 +47,7 @@ export const LandingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleEnterApp()}
+            aria-label="Enter BreatheWise AI workspace"
             className="inline-flex items-center space-x-2.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded-full pr-2"
           >
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-b from-[#38BDF8] to-[#0284C7] flex items-center justify-center text-white shadow-md shadow-[#0284C7]/25 ring-2 ring-white/90">
@@ -81,7 +82,8 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleEnterApp()}
-                className="inline-flex items-center space-x-2 px-7 py-3.5 rounded-full text-sm sm:text-[15px] font-bold bg-gradient-to-r from-[#2DD4BF] via-[#06B6D4] to-[#0EA5E9] hover:from-[#14B8A6] hover:to-[#0284C7] text-white transition-all duration-200 shadow-[0_10px_28px_rgba(14,165,233,0.34)] hover:shadow-[0_14px_34px_rgba(14,165,233,0.42)] hover:-translate-y-0.5 cursor-pointer"
+                aria-label="Enter Air Intelligence Workspaces"
+                className="inline-flex items-center space-x-2 px-7 py-3.5 rounded-full text-sm sm:text-[15px] font-bold bg-gradient-to-r from-[#2DD4BF] via-[#06B6D4] to-[#0EA5E9] hover:from-[#14B8A6] hover:to-[#0284C7] text-white transition-all duration-200 shadow-[0_10px_28px_rgba(14,165,233,0.34)] hover:shadow-[0_14px_34px_rgba(14,165,233,0.42)] hover:-translate-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
               >
                 <span>Enter Air Intelligence</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -89,7 +91,8 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('daytwin')}
-                className="inline-flex items-center space-x-1.5 px-5 py-3.5 rounded-full text-sm font-bold bg-white/85 hover:bg-white text-[#0369A1] border border-[#BAE6FD] shadow-sm transition-all cursor-pointer"
+                aria-label="Open Air Day Twin Workspace directly"
+                className="inline-flex items-center space-x-1.5 px-5 py-3.5 rounded-full text-sm font-bold bg-white/85 hover:bg-white text-[#0369A1] border border-[#BAE6FD] shadow-sm transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
               >
                 <span>Open Air Day Twin</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -116,7 +119,8 @@ export const LandingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleEnterApp()}
-                    className="px-4 py-2 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0EA5E9] text-white text-xs font-extrabold cursor-pointer"
+                    aria-label="Enter Air Intelligence workspaces fallback"
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0EA5E9] text-white text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                   >
                     Enter Air Intelligence →
                   </button>

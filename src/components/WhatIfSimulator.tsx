@@ -320,7 +320,8 @@ export const WhatIfSimulator: React.FC<{ isDedicatedWorkspace?: boolean }> = () 
               `Interpret my personal exposure simulation in ${telemetry.city}: ${ACTIVITY_LABELS[activity]} for ${durationMinutes} minutes at ${activePm25} µg/m³ PM2.5 with ${MASK_LABELS[maskType]} (${result.estimatedInhaledMassUg} µg inhaled vs ${result.unmaskedDoseUg} µg unmasked). What contributed most and what change gives the biggest impact?`
             )
           }
-          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+          aria-label="Explain exposure simulation with BreatheWise AI"
+          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
         >
           <Bot className="w-3.5 h-3.5" />
           <span>Explain with AI</span>

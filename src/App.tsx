@@ -5,6 +5,7 @@ import { IndiaLocationPicker } from './components/IndiaLocationPicker';
 import { TransparencyDrawer } from './components/TransparencyDrawer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LandingPage } from './components/LandingPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AlertTriangle, RefreshCw, FlaskConical } from 'lucide-react';
 
 const OverviewWorkspace = lazy(() =>
@@ -79,6 +80,24 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#DDF1FE] via-[#CDE9FC] to-[#B7DFFA] flex font-sans text-[#0C2340] selection:bg-[#BAE6FD] selection:text-[#0C2340] relative overflow-x-clip">
+      {/* Skip to Main Content Link for Keyboard & Screen Reader Accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#0284C7] focus:text-white focus:rounded-xl focus:font-bold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+      >
+        Skip to main content
+      </a>
+
+      {/* Screen Reader Live Region for Dynamic Workspace Updates */}
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {`Active workspace: ${headerMeta.title}. ${headerMeta.subtitle}`}
+      </div>
+
       {/* Subtle Bottom Horizon Clouds Matching Reference Panels */}
       <div className="fixed inset-0 pointer-events-none z-0 opacity-55">
         <img
@@ -98,7 +117,8 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('landing')}
-            className="flex items-center space-x-1.5 shrink-0 cursor-pointer"
+            aria-label="Return to 3D Earth Entrance"
+            className="flex items-center space-x-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded-lg p-0.5"
           >
             <div className="w-7 h-7 rounded-full bg-gradient-to-b from-[#38BDF8] to-[#0284C7] flex items-center justify-center text-white shrink-0">
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -116,14 +136,14 @@ export const App: React.FC = () => {
               type="button"
               onClick={() => setIsTransparencyOpen(true)}
               aria-label="Science & Methodology"
-              className="p-2 rounded-full bg-white border border-[#CBE0F2] text-[#0284C7] shrink-0"
+              className="p-2 rounded-full bg-white border border-[#CBE0F2] text-[#0284C7] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <FlaskConical className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        <main id="main-content" tabIndex={-1} className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 focus:outline-none">
           {/* Consistent Top Workspace Header Row (Title + Subtitle on Left, Location Picker on Right) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -142,7 +162,7 @@ export const App: React.FC = () => {
 
           {/* Honest Unavailable Telemetry Banner */}
           {telemetryError && (
-            <div className="rounded-2xl bg-amber-50/95 border border-amber-300 px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-900 shadow-xs">
+            <div role="alert" className="rounded-2xl bg-amber-50/95 border border-amber-300 px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-900 shadow-xs">
               <div className="flex items-center space-x-2.5">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>{telemetryError}</span>
@@ -151,7 +171,8 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={refreshData}
                 disabled={isLoadingTelemetry}
-                className="inline-flex items-center space-x-1 px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition-colors cursor-pointer shrink-0"
+                aria-label="Retry loading atmospheric telemetry"
+                className="inline-flex items-center space-x-1 px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
               >
                 <RefreshCw className={`w-3 h-3 ${isLoadingTelemetry ? 'animate-spin' : ''}`} />
                 <span>Retry</span>
@@ -160,22 +181,24 @@ export const App: React.FC = () => {
           )}
 
           {/* 5 Workspace Views */}
-          <Suspense
-            fallback={
-              <div className="min-h-[360px] rounded-2xl bg-white/70 border border-white/80 p-6 flex items-center justify-center text-xs font-semibold text-[#476788]">
-                Loading workspace...
-              </div>
-            }
-          >
-            {activeTab === 'overview' && <OverviewWorkspace />}
-            {activeTab === 'daytwin' && <DayTwinWorkspace />}
-            {activeTab === 'commute' && <CommuteSimulator isDedicatedWorkspace={true} />}
-            {activeTab === 'indoor' && <IndoorCoachView isDedicatedWorkspace={true} />}
-            {(activeTab === 'exposure' || activeTab === 'simulator') && (
-              <WhatIfSimulator isDedicatedWorkspace={true} />
-            )}
-            {(activeTab === 'advisor' || activeTab === 'assistant') && <AiAssistantWorkspace />}
-          </Suspense>
+          <ErrorBoundary title="Workspace temporarily unavailable">
+            <Suspense
+              fallback={
+                <div className="min-h-[360px] rounded-2xl bg-white/70 border border-white/80 p-6 flex items-center justify-center text-xs font-semibold text-[#476788]">
+                  Loading workspace...
+                </div>
+              }
+            >
+              {activeTab === 'overview' && <OverviewWorkspace />}
+              {activeTab === 'daytwin' && <DayTwinWorkspace />}
+              {activeTab === 'commute' && <CommuteSimulator isDedicatedWorkspace={true} />}
+              {activeTab === 'indoor' && <IndoorCoachView isDedicatedWorkspace={true} />}
+              {(activeTab === 'exposure' || activeTab === 'simulator') && (
+                <WhatIfSimulator isDedicatedWorkspace={true} />
+              )}
+              {(activeTab === 'advisor' || activeTab === 'assistant') && <AiAssistantWorkspace />}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 
