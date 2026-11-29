@@ -286,8 +286,12 @@ export const AiAssistantWorkspace: React.FC = () => {
           <div className="flex items-center justify-between px-1 text-[10.5px] font-semibold text-[#5A7896]">
             <span>
               Engine:{' '}
-              <strong className={sessionApiKey ? 'text-[#059669]' : 'text-[#0284C7]'}>
-                {sessionApiKey ? 'Gemini 3.8 Flash (Live Key Active)' : 'Deterministic Physics Engine (Add Key for Live Gemini)'}
+              <strong className={hasHostedProxy || sessionApiKey ? 'text-[#059669]' : 'text-[#0284C7]'}>
+                {hasHostedProxy
+                  ? 'Gemini — hosted service (Active)'
+                  : sessionApiKey
+                  ? 'Gemini — user API key (Active)'
+                  : 'Deterministic Physics Engine (Add Key for Live Gemini)'}
               </strong>
             </span>
             <span className="hidden sm:inline text-[#7B97B2]">Profile: {userPreferences.vulnerabilityProfile.replace('_', ' ')}</span>
