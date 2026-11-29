@@ -19,7 +19,7 @@ const ALLOWED_ORIGINS = [
 
 const ALLOWED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const MAX_BODY_BYTES = 32 * 1024;
-const MAX_OUTPUT_TOKENS = 700;
+const MAX_OUTPUT_TOKENS = 800;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const UPSTREAM_TIMEOUT_MS = 12_000;
@@ -168,6 +168,7 @@ export default {
               generationConfig: {
                 maxOutputTokens: MAX_OUTPUT_TOKENS,
                 temperature: 0.4,
+                ...(modelId.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
               },
             }),
             signal: controller.signal,

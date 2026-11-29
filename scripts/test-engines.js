@@ -1392,8 +1392,8 @@ async function runRealModuleTests() {
         okProxyJson.text === 'Live proxy verified answer.' &&
         okProxyJson.model === 'gemini-3.8-flash' &&
         capturedUpstreamHeaders['x-goog-api-key'] === 'test-secret' &&
-        capturedUpstreamBody.generationConfig.maxOutputTokens === 700,
-      'Proxy enforces maxOutputTokens=700, server-side GEMINI_MODEL, and x-goog-api-key header'
+        capturedUpstreamBody.generationConfig.maxOutputTokens === 800,
+      'Proxy enforces maxOutputTokens=800, server-side GEMINI_MODEL, and x-goog-api-key header'
     );
 
     globalThis.fetch = async () => ({ ok: false, status: 500 });
