@@ -680,8 +680,8 @@ export const DayTwinWorkspace: React.FC = () => {
               </p>
             </div>
 
-            <p className="text-[10px] text-[#5A7896] pt-2 border-t border-[#EDF5FC]">
-              Magnitude: {robustness.categorySummary.magnitude.wins}/{robustness.categorySummary.magnitude.total} (linearly correlated) • Shape: {robustness.categorySummary.shape.wins}/{robustness.categorySummary.shape.total} • Combined: {robustness.categorySummary.combined.wins}/{robustness.categorySummary.combined.total} — descriptive, not a probability.
+            <p className="text-[10px] text-[#5A7896] pt-2 border-t border-[#EDF5FC] leading-relaxed">
+              <strong>Robustness Mechanics:</strong> Evaluates whether the schedule still beats baseline when air quality fluctuates. Magnitude tests ({robustness.categorySummary.magnitude.wins}/{robustness.categorySummary.magnitude.total}) scale all hours uniformly; Shape tests ({robustness.categorySummary.shape.wins}/{robustness.categorySummary.shape.total}) test ±2h peak shifts and diurnal contrast flattening; Combined tests ({robustness.categorySummary.combined.wins}/{robustness.categorySummary.combined.total}) combine both. This is a deterministic stress test, not a statistical probability.
             </p>
           </div>
 

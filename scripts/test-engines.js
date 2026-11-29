@@ -1431,6 +1431,51 @@ async function runRealModuleTests() {
       upstreamErrRes.status === 502 && !JSON.stringify(upstreamErrJson).includes('test-secret'),
       'Proxy returns safe 502 on upstream failure without leaking credentials'
     );
+
+    console.log('\n--- 33. Testing AI Deterministic Tool Orchestration & Evidence Generation ---');
+    const commuteToolRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Compare my 14 km commute: Two-Wheeler vs AC Metro',
+      [],
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      ''
+    );
+    assert(commuteToolRes.evidence !== undefined, 'Tool orchestration triggers evidence for commute comparison');
+    assert(commuteToolRes.evidence.operationName === 'compare_commute', 'Correct operation name compare_commute');
+    assert(commuteToolRes.evidence.results.doseSavedVsBikeUg > 0, 'Commute tool outputs non-zero dose savings');
+
+    const windowToolRes = await mod.askBreatheWiseAssistantWithMeta(
+      'When is the safest outdoor workout window today?',
+      [],
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      ''
+    );
+    assert(windowToolRes.evidence !== undefined && windowToolRes.evidence.operationName === 'find_clean_air_window', 'Tool orchestration triggers find_clean_air_window');
+    assert(windowToolRes.text.includes(testWindow.displayWindow), 'Narrative cites actual computed clean air window');
+
+    const exposureToolRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Calculate my inhaled PM2.5 dose during a 45 min run',
+      [],
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      ''
+    );
+    assert(exposureToolRes.evidence !== undefined && exposureToolRes.evidence.operationName === 'calculate_exposure', 'Tool orchestration triggers calculate_exposure');
+    assert(exposureToolRes.evidence.results.unmaskedInhaledMassUg > 0, 'Calculates physical unmasked inhaled mass');
+
+    const unhandledRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Tell me about the history of atmospheric science',
+      [],
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      ''
+    );
+    assert(unhandledRes.evidence === undefined, 'Non-operation general queries do not fabricate fake tool evidence');
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

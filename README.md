@@ -8,7 +8,7 @@
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
 [![Google Gemini](https://img.shields.io/badge/Google%20Gemini-2.5%20Flash%20%28Hosted%20Proxy%29-orange?style=flat-square&logo=google)](https://ai.google.dev/gemini-api/docs/models)
-[![Tests](https://img.shields.io/badge/Tests-331%20Passed%2C%200%20Failed-brightgreen?style=flat-square)](scripts/test-engines.js)
+[![Tests](https://img.shields.io/badge/Tests-339%20Passed%2C%200%20Failed-brightgreen?style=flat-square)](scripts/test-engines.js)
 
 **Live App:** [https://tejdeepreddy37.github.io/breathewise-ai/](https://tejdeepreddy37.github.io/breathewise-ai/)  
 **Repository:** [https://github.com/tejdeepreddy37/breathewise-ai](https://github.com/tejdeepreddy37/breathewise-ai)
@@ -103,7 +103,7 @@ flowchart LR
 | **Styling** | Tailwind CSS `3.4.15`, `clsx`, `tailwind-merge` |
 | **3D & Visualization** | Three.js `0.187.0` (3D Earth Globe), Recharts `2.13.3` (24h Trend & Exposure Charts), Lucide React `0.460.0` |
 | **Generative AI** | Google Gemini 2.5 Flash via production Cloudflare Worker proxy (`proxy/worker.js`) with zero-key client access, `@google/generative-ai` fallback, and deterministic offline engine |
-| **Testing** | Node.js test harness (`scripts/test-engines.js` — **331 Passed, 0 Failed**) |
+| **Testing** | Node.js test harness (`scripts/test-engines.js` — **339 Passed, 0 Failed**) |
 
 ---
 

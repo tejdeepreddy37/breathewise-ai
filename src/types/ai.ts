@@ -1,4 +1,5 @@
 import { VulnerabilityProfile } from './engines';
+import { OperationEvidence } from '../services/operationRouter';
 
 export interface RoutineSlot {
   timeSlot: string; // e.g. "07:00 - 09:00"
@@ -36,4 +37,5 @@ export interface ChatMessage {
   sourceLabel?: AiResponseSource;
   contextSummary?: string;
   suggestedFollowUps?: string[];
+  evidence?: OperationEvidence;
 }

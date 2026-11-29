@@ -46,7 +46,7 @@ BreatheWise AI solves this with a **physics-first, AI-synthesized architecture**
 * **3D & Charts:** Three.js 0.187.0, Recharts 2.13.3, Lucide React 0.460.0
 * **AI:** Google Gemini 2.5 Flash via hosted Cloudflare Worker proxy (`proxy/worker.js`) with zero client key requirements, `@google/generative-ai` fallback, and deterministic rule-based engine
 * **Data:** Open-Meteo Air Quality (CAMS Global $0.4^\circ$, ~40–45 km grid, interpolated to hourly) & Weather APIs
-* **Testing & Hosting:** Node.js engine test suite (`331 Passed, 0 Failed`), GitHub Pages (`https://tejdeepreddy37.github.io/breathewise-ai/`)
+* **Testing & Hosting:** Node.js engine test suite (`339 Passed, 0 Failed`), GitHub Pages (`https://tejdeepreddy37.github.io/breathewise-ai/`)
 
 ## J. Impact
 * **For Urban Families & Sensitive Groups:** Helps parents of asthmatic children, elderly residents, and outdoor athletes pick safer diurnal activity windows and mask protection based on real inhaled dose rather than guesswork.

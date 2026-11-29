@@ -404,9 +404,12 @@ export function normalizeGeminiHistory(history: ChatMessage[] | undefined | null
 
 export const ACTIVE_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] as const;
 
+import { detectAndExecuteOperation, OperationEvidence } from './operationRouter';
+
 export interface AssistantResponseWithMeta {
   text: string;
   source: AiResponseSource;
+  evidence?: OperationEvidence;
 }
 
 export async function askBreatheWiseAssistantWithMeta(
@@ -491,6 +494,11 @@ export async function askBreatheWiseAssistantWithMeta(
     : telemetry.metadata.fetchTimestamp?.includes('Cached')
     ? `Cached Copernicus CAMS (${telemetry.metadata.fetchTimestamp})`
     : `Calibrated Regional Baseline (${telemetry.metadata.fetchTimestamp})`;
+
+  // 0. Pre-Execution Tool Orchestration:
+  // Detect if question matches a deterministic engine operation and execute it with mathematical fidelity.
+  const operationMatch = detectAndExecuteOperation(question, telemetry, window, profile, scenarioSummary);
+  const operationEvidence = operationMatch.hasOperation ? operationMatch.evidence : undefined;
 
   const deterministicResponse = (): string => {
     // Intent 0C: Air Day Twin, Robustness, Decision Boundary & Observation Anchoring
@@ -650,7 +658,10 @@ export async function askBreatheWiseAssistantWithMeta(
       return `Immediate Air Protection Action Checklist for ${telemetry.city} (PM2.5: ${pm} µg/m³):\n1. ENVELOPE: ${pm > 60 ? 'Keep all exterior windows, doors, and balcony vents strictly sealed.' : 'Brief 15-min natural ventilation safe during ' + window.displayWindow + '.'}\n2. INDOOR: Run your HEPA air purifier on Medium/Turbo mode in the primary living or sleeping area.\n3. TRANSIT: Avoid open two-wheeler or auto-rickshaw transit in traffic. Choose AC Metro or enclosed vehicles with internal AC recirculation.\n4. BARRIER: Wear a certified N95 respirator if stepping outside during peak traffic.\n5. AVOID: Do not burn incense, candles, or mosquito coils; avoid indoor deep-frying without kitchen exhaust running on maximum.`;
     }
 
-    // Default: General Overview
+    // Default: General Overview or Structured Operation Narrative
+    if (operationMatch.hasOperation && operationMatch.narrative) {
+      return operationMatch.narrative;
+    }
     const scenarioNote = scenarioSummary ? `\n\nActive Scenario Context: ${scenarioSummary}` : '';
     return `In ${telemetry.city} (${provenanceLabel}), current PM2.5 is ${telemetry.current.pm25} µg/m³ and CPCB NAQI is ${telemetry.current.aqi} (${telemetry.current.aqiCategory}, driven by ${telemetry.current.primaryPollutant}). Today's lowest relative exposure window is ${window.displayWindow} (${window.statusLabel}). For your ${profile.replace('_', ' ')} profile, prioritize barrier protection (N95) during rush hours and keep indoor spaces sealed when outdoor PM2.5 exceeds 60 µg/m³.${scenarioNote}`;
   };
@@ -696,7 +707,7 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
         const data = (await proxyRes.json()) as { text?: string };
         const hostedText = typeof data?.text === 'string' ? data.text.trim() : '';
         if (hostedText) {
-          return { text: hostedText, source: 'Gemini — hosted service' };
+          return { text: hostedText, source: 'Gemini — hosted service', evidence: operationEvidence };
         }
       }
     } catch (proxyErr) {
@@ -725,7 +736,7 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
           const result = await withTimeout(chat.sendMessage(question), AI_TIMEOUT_MS, `Gemini assistant (${modelId})`);
           const responseText = result.response.text()?.trim();
           if (responseText) {
-            return { text: responseText, source: 'Gemini — user API key' };
+            return { text: responseText, source: 'Gemini — user API key', evidence: operationEvidence };
           }
           lastError = new Error(`Empty response from ${modelId}`);
         } catch (modelErr) {
@@ -740,7 +751,11 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
   }
 
   // Priority 3: Deterministic application-engine fallback
-  return { text: deterministicResponse(), source: 'Engine response — AI unavailable' };
+  return {
+    text: deterministicResponse(),
+    source: 'Engine response — AI unavailable',
+    evidence: operationEvidence,
+  };
 }
 
 export async function askBreatheWiseAssistant(
