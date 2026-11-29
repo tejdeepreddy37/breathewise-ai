@@ -9,7 +9,40 @@ permissions:
   contents: write
 
 jobs:
+  deploy-gemini-proxy:
+    runs-on: ubuntu-latest
+    outputs:
+      worker_url: ${{ steps.resolve_url.outputs.worker_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Cloudflare Worker Proxy
+        id: deploy_worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: proxy
+          secrets: |
+            GEMINI_API_KEY
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Resolve Deployed Worker URL
+        id: resolve_url
+        shell: bash
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy_worker.outputs.deployment-url }}
+          FALLBACK_URL: ${{ vars.VITE_GEMINI_PROXY_URL }}
+        run: |
+          if [ -n "$DEPLOYMENT_URL" ]; then
+            echo "worker_url=$DEPLOYMENT_URL" >> "$GITHUB_OUTPUT"
+          elif [ -n "$FALLBACK_URL" ]; then
+            echo "worker_url=$FALLBACK_URL" >> "$GITHUB_OUTPUT"
+          else
+            echo "worker_url=" >> "$GITHUB_OUTPUT"
+          fi
+
   verify-and-build:
+    needs: deploy-gemini-proxy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,25 +55,10 @@ jobs:
       - run: npm test
       - name: Build production bundle
         env:
-          VITE_GEMINI_PROXY_URL: ${{ vars.VITE_GEMINI_PROXY_URL }}
+          VITE_GEMINI_PROXY_URL: ${{ needs.deploy-gemini-proxy.outputs.worker_url || vars.VITE_GEMINI_PROXY_URL }}
         run: npm run build
       - name: Publish dist to gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
-
-  deploy-gemini-proxy:
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.GEMINI_API_KEY != '' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy Cloudflare Worker Proxy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          workingDirectory: proxy
-          secrets: |
-            GEMINI_API_KEY
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

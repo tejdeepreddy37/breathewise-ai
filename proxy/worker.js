@@ -17,7 +17,7 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:4173',
 ];
 
-const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const ALLOWED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_OUTPUT_TOKENS = 700;
 const RATE_LIMIT_WINDOW_MS = 60_000;
