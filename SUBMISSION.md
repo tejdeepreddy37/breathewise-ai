@@ -46,7 +46,7 @@ BreatheWise AI solves this with a **physics-first, AI-synthesized architecture**
 * **3D & Charts:** Three.js 0.187.0, Recharts 2.13.3, Lucide React 0.460.0
 * **AI:** Google Gemini 3.8 Flash / 3.5 Flash-Lite (`@google/generative-ai` 0.21.0) + deterministic rule-based fallback
 * **Data:** Open-Meteo Air Quality (CAMS Global $0.4^\circ$, ~40–45 km grid, interpolated to hourly) & Weather APIs
-* **Testing & Hosting:** Node.js engine test suite (`307 Passed, 0 Failed`), GitHub Pages (`https://tejdeepreddy37.github.io/breathewise-ai/`)
+* **Testing & Hosting:** Node.js engine test suite (`311 Passed, 0 Failed`), GitHub Pages (`https://tejdeepreddy37.github.io/breathewise-ai/`)
 
 ## J. Impact
 * **For Urban Families & Sensitive Groups:** Helps parents of asthmatic children, elderly residents, and outdoor athletes pick safer diurnal activity windows and mask protection based on real inhaled dose rather than guesswork.
@@ -62,4 +62,4 @@ BreatheWise AI solves this with a **physics-first, AI-synthesized architecture**
 ## L. Verified Links
 * **Live Deployment:** [https://tejdeepreddy37.github.io/breathewise-ai/](https://tejdeepreddy37.github.io/breathewise-ai/)
 * **GitHub Repository:** [https://github.com/tejdeepreddy37/breathewise-ai](https://github.com/tejdeepreddy37/breathewise-ai)
-* **Verification Suite:** `npm test` (`306 Passed, 0 Failed`) and `npm run build` (`tsc && vite build`)
+* **Verification Suite:** `npm test` (`311 Passed, 0 Failed`) and `npm run build` (`tsc && vite build`)

@@ -40,7 +40,7 @@
 
 ---
 
-### 1:15 – 1:30 | Evidence, Grounded AI Advisor & Closing
-* **Action:** Expand **`Evidence, Mathematical Assumptions & Provenance (9 Scenarios)`** briefly, then click **`"What makes this plan robust?"`** to jump to **`AI Advisor`** with the computed Day Twin summary grounded in the response.
+### 1:15 – 1:30 | Evidence, Inline Decision Brief Q&A & Closing
+* **Action:** Expand **`Evidence, Mathematical Assumptions & Provenance (9 Scenarios)`** briefly, then click **`"What makes this plan robust?"`** and **`"Why did the plan change after I entered my reading?"`** directly inside Day Twin to show live, state-grounded inline explanations (or open **`AI Advisor`** in the sidebar for open-ended questions).
 * **Narration:**  
-  *"Every number is traceable in the Evidence table, and our AI Advisor explains the exact Robustness, Boundary, and Observation results—with a strict Clinical Triage Guard protecting medical safety. BreatheWise AI: an environmental decision system that plans your day, stress-tests itself, and adapts to real-world evidence."*
+  *"Every number is traceable in the Evidence table, our inline Decision Brief answers why each schedule or observation shift occurred without leaving Day Twin, and our AI Advisor is protected by a strict Clinical Triage Guard. BreatheWise AI: an environmental decision system that plans your day, stress-tests itself, and adapts to real-world evidence."*

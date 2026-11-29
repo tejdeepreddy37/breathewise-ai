@@ -681,7 +681,7 @@ export const DayTwinWorkspace: React.FC = () => {
             </div>
 
             <p className="text-[10px] text-[#5A7896] pt-2 border-t border-[#EDF5FC]">
-              Includes magnitude (×0.75–1.25), shape (±2h, 50% flat), and combined stress tests ({robustness.uniqueValidScenarios} unique scenarios) — descriptive, not a probability or independent validation.
+              Magnitude: {robustness.categorySummary.magnitude.wins}/{robustness.categorySummary.magnitude.total} (linearly correlated) • Shape: {robustness.categorySummary.shape.wins}/{robustness.categorySummary.shape.total} • Combined: {robustness.categorySummary.combined.wins}/{robustness.categorySummary.combined.total} — descriptive, not a probability.
             </p>
           </div>
 

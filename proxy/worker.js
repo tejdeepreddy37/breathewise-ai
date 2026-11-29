@@ -1,0 +1,177 @@
+/**
+ * BreatheWise AI — Hosted Gemini Serverless Proxy (Cloudflare Worker / Fetch Runtime)
+ *
+ * Security & Reliability Controls:
+ * - Server-side GEMINI_API_KEY secret only (never exposed to browser clients)
+ * - Origin allowlist (https://tejdeepreddy37.github.io + local dev ports)
+ * - Strict POST-only, JSON schema, and 32 KB payload size limits
+ * - Per-IP sliding-window rate limiting (20 req / 60s)
+ * - Model allowlist validation and upstream timeout handling
+ */
+
+const ALLOWED_ORIGINS = [
+  'https://tejdeepreddy37.github.io',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
+];
+
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const MAX_BODY_BYTES = 32 * 1024;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const UPSTREAM_TIMEOUT_MS = 12_000;
+
+const ipHits = new Map();
+
+function isOriginAllowed(origin) {
+  if (!origin) return false;
+  return ALLOWED_ORIGINS.includes(origin);
+}
+
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (ipHits.get(ip) || []).filter((ts) => ts > windowStart);
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    ipHits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  ipHits.set(ip, recent);
+  return true;
+}
+
+function jsonResponse(body, status, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+    },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get('Origin') || '';
+    const allowed = isOriginAllowed(origin);
+    const headers = allowed ? corsHeaders(origin) : { Vary: 'Origin' };
+
+    if (request.method === 'OPTIONS') {
+      if (!allowed) return new Response(null, { status: 403, headers });
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (!allowed) {
+      return jsonResponse({ error: 'Origin not allowed' }, 403, headers);
+    }
+
+    if (request.method !== 'POST') {
+      return jsonResponse({ error: 'Method not allowed' }, 405, headers);
+    }
+
+    const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      return jsonResponse(
+        { error: 'Rate limit exceeded. Please retry shortly.' },
+        429,
+        { ...headers, 'Retry-After': '60' }
+      );
+    }
+
+    const apiKey = env?.GEMINI_API_KEY;
+    if (!apiKey) {
+      return jsonResponse({ error: 'Hosted Gemini service is not configured' }, 503, headers);
+    }
+
+    const contentLength = Number(request.headers.get('Content-Length') || '0');
+    if (contentLength > MAX_BODY_BYTES) {
+      return jsonResponse({ error: 'Payload exceeds 32 KB limit' }, 413, headers);
+    }
+
+    let rawText = '';
+    try {
+      rawText = await request.text();
+    } catch {
+      return jsonResponse({ error: 'Failed to read request body' }, 400, headers);
+    }
+
+    if (!rawText || rawText.length > MAX_BODY_BYTES) {
+      return jsonResponse({ error: 'Payload missing or exceeds 32 KB limit' }, 413, headers);
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(rawText);
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON payload' }, 400, headers);
+    }
+
+    const question = typeof payload?.question === 'string' ? payload.question.trim() : '';
+    const systemInstruction = typeof payload?.systemInstruction === 'string' ? payload.systemInstruction.trim() : '';
+    const history = Array.isArray(payload?.history) ? payload.history.slice(-6) : [];
+    const requestedModels = Array.isArray(payload?.models)
+      ? payload.models.filter((m) => typeof m === 'string' && ALLOWED_MODELS.includes(m))
+      : [];
+    const modelsToTry = requestedModels.length > 0 ? requestedModels : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
+    if (!question || question.length > 1500) {
+      return jsonResponse({ error: 'Question must be 1–1500 characters' }, 400, headers);
+    }
+    if (systemInstruction.length > 4000) {
+      return jsonResponse({ error: 'System instruction exceeds limit' }, 400, headers);
+    }
+
+    const contents = [
+      ...history
+        .filter((h) => h && (h.role === 'user' || h.role === 'model') && Array.isArray(h.parts) && typeof h.parts[0]?.text === 'string')
+        .map((h) => ({ role: h.role, parts: [{ text: h.parts[0].text.slice(0, 2000) }] })),
+      { role: 'user', parts: [{ text: question }] },
+    ];
+
+    for (const modelId of modelsToTry) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+      try {
+        const upstream = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify({
+              ...(systemInstruction ? { system_instruction: { parts: [{ text: systemInstruction }] } } : {}),
+              contents,
+            }),
+            signal: controller.signal,
+          }
+        );
+        clearTimeout(timer);
+
+        if (!upstream.ok) continue;
+        const data = await upstream.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) {
+          return jsonResponse({ text, model: modelId }, 200, headers);
+        }
+      } catch {
+        clearTimeout(timer);
+      }
+    }
+
+    return jsonResponse({ error: 'Upstream Gemini models unavailable' }, 502, headers);
+  },
+};

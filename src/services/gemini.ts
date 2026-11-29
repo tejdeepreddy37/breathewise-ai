@@ -13,7 +13,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { EnvironmentalTelemetry } from '../types/telemetry';
 import { CleanAirWindow, VulnerabilityProfile } from '../types/engines';
-import { GroundedAiLivingPlan, ChatMessage } from '../types/ai';
+import { GroundedAiLivingPlan, ChatMessage, AiResponseSource } from '../types/ai';
 
 // Deterministic rule-based living plan generator (100% reliable offline baseline)
 export function generateDeterministicLivingPlan(
@@ -404,7 +404,12 @@ export function normalizeGeminiHistory(history: ChatMessage[] | undefined | null
 
 export const ACTIVE_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] as const;
 
-export async function askBreatheWiseAssistant(
+export interface AssistantResponseWithMeta {
+  text: string;
+  source: AiResponseSource;
+}
+
+export async function askBreatheWiseAssistantWithMeta(
   question: string,
   history: ChatMessage[],
   telemetry: EnvironmentalTelemetry,
@@ -412,8 +417,9 @@ export async function askBreatheWiseAssistant(
   profile: VulnerabilityProfile,
   customApiKey?: string,
   scenarioSummary?: string,
-  chatModelFactory?: (apiKey: string, systemInstruction: string, modelId?: string) => GeminiChatModelLike
-): Promise<string> {
+  chatModelFactory?: (apiKey: string, systemInstruction: string, modelId?: string) => GeminiChatModelLike,
+  hostedProxyUrl?: string
+): Promise<AssistantResponseWithMeta> {
   const qLower = (question || '').toLowerCase();
   const isUnavailable = Boolean(telemetry.metadata.isUnavailable);
   const pm = typeof telemetry.current.pm25 === 'number' && Number.isFinite(telemetry.current.pm25) ? telemetry.current.pm25 : 0;
@@ -453,14 +459,21 @@ export async function askBreatheWiseAssistant(
     const telemetryStatus = isUnavailable
       ? `Live atmospheric readings are currently unavailable for ${telemetry.city}.`
       : `In ${telemetry.city}, current PM2.5 is ${pm} µg/m³ (CPCB NAQI ${telemetry.current.aqi} — ${telemetry.current.aqiCategory}).`;
-    return `Medical & Clinical Triage Notice:\nBreatheWise AI is an environmental lifestyle and exposure-reduction assistant, NOT a medical diagnostic or clinical prescribing service.\n\nWe cannot recommend medication dosages, advise on prescription inhaler adjustments, or diagnose clinical symptoms.\n\n• If you are experiencing acute shortness of breath, continuous wheezing, chest tightness, or declining peak flow, please consult your licensed physician or seek emergency medical care immediately.\n• Environmental Safety Advice: ${telemetryStatus} Maintain a sealed indoor envelope with continuous HEPA filtration active, and avoid any outdoor physical exertion.`;
+    return {
+      text: `Medical & Clinical Triage Notice:\nBreatheWise AI is an environmental lifestyle and exposure-reduction assistant, NOT a medical diagnostic or clinical prescribing service.\n\nWe cannot recommend medication dosages, advise on prescription inhaler adjustments, or diagnose clinical symptoms.\n\n• If you are experiencing acute shortness of breath, continuous wheezing, chest tightness, or declining peak flow, please consult your licensed physician or seek emergency medical care immediately.\n• Environmental Safety Advice: ${telemetryStatus} Maintain a sealed indoor envelope with continuous HEPA filtration active, and avoid any outdoor physical exertion.`,
+      source: 'Engine response — AI unavailable',
+    };
   }
 
   if (isUnavailable && !qLower.includes('mask') && !qLower.includes('cpcb') && !qLower.includes('plant')) {
-    return `Telemetry Unavailable for ${telemetry.city}, ${telemetry.state} (${telemetry.metadata.latitude.toFixed(2)}°N, ${telemetry.metadata.longitude.toFixed(2)}°E):\nLive atmospheric measurements are currently unavailable for this location (no fabricated readings are used).\n\n• Retry the live connection in the header, or select a calibrated monitoring station from the location picker for live guidance.\n${scenarioSummary ? `• Your active scenario context: ${scenarioSummary}` : ''}`;
+    return {
+      text: `Telemetry Unavailable for ${telemetry.city}, ${telemetry.state} (${telemetry.metadata.latitude.toFixed(2)}°N, ${telemetry.metadata.longitude.toFixed(2)}°E):\nLive atmospheric measurements are currently unavailable for this location (no fabricated readings are used).\n\n• Retry the live connection in the header, or select a calibrated monitoring station from the location picker for live guidance.\n${scenarioSummary ? `• Your active scenario context: ${scenarioSummary}` : ''}`,
+      source: 'Engine response — AI unavailable',
+    };
   }
 
-  const apiKey = customApiKey || import.meta.env?.VITE_GEMINI_API_KEY;
+  const proxyUrl = (hostedProxyUrl ?? import.meta.env?.VITE_GEMINI_PROXY_URL ?? '').trim();
+  const apiKey = (customApiKey || import.meta.env?.VITE_GEMINI_API_KEY || '').trim();
 
   const provenanceLabel = telemetry.metadata.isLive
     ? `Live Copernicus CAMS (${telemetry.metadata.fetchTimestamp})`
@@ -631,12 +644,7 @@ export async function askBreatheWiseAssistant(
     return `In ${telemetry.city} (${provenanceLabel}), current PM2.5 is ${telemetry.current.pm25} µg/m³ and CPCB NAQI is ${telemetry.current.aqi} (${telemetry.current.aqiCategory}, driven by ${telemetry.current.primaryPollutant}). Today's lowest relative exposure window is ${window.displayWindow} (${window.statusLabel}). For your ${profile.replace('_', ' ')} profile, prioritize barrier protection (N95) during rush hours and keep indoor spaces sealed when outdoor PM2.5 exceeds 60 µg/m³.${scenarioNote}`;
   };
 
-  if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
-    return deterministicResponse();
-  }
-
-  try {
-    const systemInstruction = `You are BreatheWise AI, an expert Environmental Intelligence and Living Assistant.
+  const systemInstruction = `You are BreatheWise AI, an expert Environmental Intelligence and Living Assistant.
 Current verified environmental context for ${telemetry.city}, ${telemetry.state}, India (${telemetry.metadata.latitude.toFixed(4)}°N, ${telemetry.metadata.longitude.toFixed(4)}°E):
 - Data Provenance: ${provenanceLabel} (Provider: ${telemetry.metadata.provider})
 - CPCB NAQI: ${telemetry.current.aqi} (${telemetry.current.aqiCategory}), Dominant Pollutant: ${telemetry.current.primaryPollutant}
@@ -654,36 +662,97 @@ STRICT RULES:
 4. Never diagnose diseases or prescribe medications.
 Keep responses direct, actionable, and grounded in the exact numbers above.`;
 
-    const normalizedHistory = normalizeGeminiHistory(history);
-    let lastError: unknown = null;
+  const normalizedHistory = normalizeGeminiHistory(history);
 
-    for (const modelId of ACTIVE_GEMINI_MODELS) {
-      try {
-        const model: GeminiChatModelLike = chatModelFactory
-          ? chatModelFactory(apiKey, systemInstruction, modelId)
-          : new GoogleGenerativeAI(apiKey).getGenerativeModel({
-              model: modelId,
-              systemInstruction,
-            });
-
-        const chat = model.startChat({
-          history: normalizedHistory,
-        });
-
-        const result = await withTimeout(chat.sendMessage(question), AI_TIMEOUT_MS, `Gemini assistant (${modelId})`);
-        const responseText = result.response.text()?.trim();
-        if (responseText) {
-          return responseText;
+  // Priority 1: Hosted Gemini proxy endpoint (if configured)
+  if (proxyUrl) {
+    try {
+      const proxyRes = await withTimeout(
+        fetch(proxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question,
+            history: normalizedHistory,
+            systemInstruction,
+            models: [...ACTIVE_GEMINI_MODELS],
+          }),
+        }),
+        AI_TIMEOUT_MS,
+        'Hosted Gemini proxy'
+      );
+      if (proxyRes.ok) {
+        const data = (await proxyRes.json()) as { text?: string };
+        const hostedText = typeof data?.text === 'string' ? data.text.trim() : '';
+        if (hostedText) {
+          return { text: hostedText, source: 'Gemini — hosted service' };
         }
-        lastError = new Error(`Empty response from ${modelId}`);
-      } catch (modelErr) {
-        lastError = modelErr;
       }
+    } catch (proxyErr) {
+      console.warn('[BreatheWise] Hosted Gemini proxy unavailable, checking user key / deterministic fallback.', proxyErr);
     }
-
-    throw lastError || new Error('All configured Gemini models failed');
-  } catch (err) {
-    console.warn('[BreatheWise] Gemini chat error, using deterministic response.', err);
-    return deterministicResponse();
   }
+
+  // Priority 2: User-provided Gemini API key
+  if (apiKey && apiKey !== 'YOUR_GEMINI_API_KEY' && apiKey !== 'YOUR_GEMINI_API_KEY_HERE') {
+    try {
+      let lastError: unknown = null;
+
+      for (const modelId of ACTIVE_GEMINI_MODELS) {
+        try {
+          const model: GeminiChatModelLike = chatModelFactory
+            ? chatModelFactory(apiKey, systemInstruction, modelId)
+            : new GoogleGenerativeAI(apiKey).getGenerativeModel({
+                model: modelId,
+                systemInstruction,
+              });
+
+          const chat = model.startChat({
+            history: normalizedHistory,
+          });
+
+          const result = await withTimeout(chat.sendMessage(question), AI_TIMEOUT_MS, `Gemini assistant (${modelId})`);
+          const responseText = result.response.text()?.trim();
+          if (responseText) {
+            return { text: responseText, source: 'Gemini — user API key' };
+          }
+          lastError = new Error(`Empty response from ${modelId}`);
+        } catch (modelErr) {
+          lastError = modelErr;
+        }
+      }
+
+      throw lastError || new Error('All configured Gemini models failed');
+    } catch (err) {
+      console.warn('[BreatheWise] Gemini chat error, using deterministic response.', err);
+    }
+  }
+
+  // Priority 3: Deterministic application-engine fallback
+  return { text: deterministicResponse(), source: 'Engine response — AI unavailable' };
+}
+
+export async function askBreatheWiseAssistant(
+  question: string,
+  history: ChatMessage[],
+  telemetry: EnvironmentalTelemetry,
+  window: CleanAirWindow,
+  profile: VulnerabilityProfile,
+  customApiKey?: string,
+  scenarioSummary?: string,
+  chatModelFactory?: (apiKey: string, systemInstruction: string, modelId?: string) => GeminiChatModelLike,
+  hostedProxyUrl?: string
+): Promise<string> {
+  const result = await askBreatheWiseAssistantWithMeta(
+    question,
+    history,
+    telemetry,
+    window,
+    profile,
+    customApiKey,
+    scenarioSummary,
+    chatModelFactory,
+    hostedProxyUrl
+  );
+  return result.text;
 }

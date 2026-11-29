@@ -44,6 +44,12 @@ export interface EvaluatedRobustnessScenario {
   signature: string;
 }
 
+export interface RobustnessCategorySummary {
+  magnitude: { wins: number; total: number };
+  shape: { wins: number; total: number };
+  combined: { wins: number; total: number };
+}
+
 export interface RobustnessAnalysisResult {
   classification: RobustnessClassification;
   classificationReason: string;
@@ -63,6 +69,8 @@ export interface RobustnessAnalysisResult {
   worstCaseLossUg: number;
   worstCaseLossToleranceUg: number;
   allConstraintsValid: boolean;
+  categorySummary: RobustnessCategorySummary;
+  correlationDisclosure: string;
   scenarios: EvaluatedRobustnessScenario[];
 }
 
@@ -184,6 +192,13 @@ export function evaluateDayTwinRobustness(
       worstCaseLossUg: 0,
       worstCaseLossToleranceUg: 0,
       allConstraintsValid,
+      categorySummary: {
+        magnitude: { wins: 0, total: 0 },
+        shape: { wins: 0, total: 0 },
+        combined: { wins: 0, total: 0 },
+      },
+      correlationDisclosure:
+        'Pure magnitude-scaling scenarios (×0.75–1.25) are linearly correlated with the baseline ranking and are not independent evidence.',
       scenarios: [],
     };
   }
@@ -298,6 +313,21 @@ export function evaluateDayTwinRobustness(
     classificationReason = `Candidate wins in only ${wins}/${validScenarios.length} scenarios or exhibits adverse downside (${worstCaseLossUg} µg loss).`;
   }
 
+  const categorySummary: RobustnessCategorySummary = {
+    magnitude: {
+      wins: validScenarios.filter((s) => s.category === 'magnitude' && s.outcome === 'WIN').length,
+      total: validScenarios.filter((s) => s.category === 'magnitude').length,
+    },
+    shape: {
+      wins: validScenarios.filter((s) => s.category === 'shape' && s.outcome === 'WIN').length,
+      total: validScenarios.filter((s) => s.category === 'shape').length,
+    },
+    combined: {
+      wins: validScenarios.filter((s) => s.category === 'combined' && s.outcome === 'WIN').length,
+      total: validScenarios.filter((s) => s.category === 'combined').length,
+    },
+  };
+
   return {
     classification,
     classificationReason,
@@ -317,6 +347,9 @@ export function evaluateDayTwinRobustness(
     worstCaseLossUg,
     worstCaseLossToleranceUg,
     allConstraintsValid,
+    categorySummary,
+    correlationDisclosure:
+      'Magnitude-scaling scenarios (×0.75–1.25) are linearly correlated with baseline exposure and are not independent evidence; shape perturbations (±2h, 50% flat) test timing sensitivity.',
     scenarios: evaluated,
   };
 }

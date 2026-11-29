@@ -9,9 +9,9 @@
 ```mermaid
 graph TB
     subgraph Ingestion Layer [1. Ingestion & Provenance]
-        A1["Copernicus CAMS 0.25° Model Grid<br/>(Open-Meteo Air Quality API)"] --> B1["telemetryService.ts"]
+        A1["Copernicus CAMS Global 0.4° (~45 km) Grid<br/>(Open-Meteo Air Quality API)"] --> B1["telemetryService.ts"]
         A2["Meteorological Reanalysis<br/>(Temperature, Wind, Pressure, Humidity)"] --> B1
-        A3["Static Fallback Demonstrators<br/>(5 Pre-calibrated Diurnal Curves)"] --> B1
+        A3["Static Fallback Demonstrators<br/>(Pre-calibrated Diurnal Curves)"] --> B1
         B1 --> C1["15-Minute LocalStorage Cache"]
     end
 
@@ -33,8 +33,8 @@ graph TB
 
     subgraph Grounded AI Tier [4. Context-Grounded Generative AI Tier]
         D1 & D2 & D4 & S2 & S3 --> G1["gemini.ts Orchestrator"]
-        G1 -->|Volatile Session Key| G2["Google Gemini 1.5 Flash<br/>(Structured JSON Schema)"]
-        G1 -->|Offline / No Key| G3["Deterministic Living Plan Generator<br/>(Zero-Lag Fallback)"]
+        G1 -->|Hosted Proxy / Session Key| G2["Google Gemini 3.8 Flash / 3.5 Flash-Lite<br/>(Labeled Source + Fallback)"]
+        G1 -->|AI Unavailable| G3["Deterministic Living Plan & Physics Fallback<br/>(Zero-Lag Fallback)"]
     end
 
     subgraph Client Presentation [5. Presentation & State Management]
@@ -47,7 +47,7 @@ graph TB
 ## 2. Component Subsystems & Data Flows
 
 ### A. Telemetry Ingestion & Provenance Management ([telemetryService.ts](file:///Users/ptejdeepreddy/.gemini/antigravity/scratch/breathewise-ai/src/services/telemetryService.ts))
-* **Ingestion Sources:** Live REST queries to Open-Meteo querying Copernicus Atmosphere Monitoring Service (CAMS) 0.25° European regional model grid.
+* **Ingestion Sources:** Live REST queries to Open-Meteo serving Copernicus Atmosphere Monitoring Service (CAMS) Global $0.4^\circ \times 0.4^\circ$ (~40–45 km) model grid (3-hourly native output interpolated to hourly).
 * **Normalization & Conversions:**
   * Carbon Monoxide (CO): Open-Meteo emits $\mu\text{g/m}^3$; converted to Indian CPCB standard $\text{mg/m}^3$ via $\div 1000$.
   * Planetary Boundary Layer (PBL) Height: Preserved as `null` when unobserved; never synthetically fabricated.

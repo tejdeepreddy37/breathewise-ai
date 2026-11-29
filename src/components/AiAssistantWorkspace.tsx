@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { askBreatheWiseAssistant } from '../services/gemini';
+import { askBreatheWiseAssistantWithMeta } from '../services/gemini';
 import { ChatMessage } from '../types/ai';
 import {
   Send,
@@ -31,10 +31,14 @@ export const AiAssistantWorkspace: React.FC = () => {
   const isUnavailable = Boolean(telemetry.metadata.isUnavailable);
   const cityShort = telemetry.city.includes('—') ? telemetry.city.split('—')[0].trim() : telemetry.city;
 
+  const hasHostedProxy = Boolean(import.meta.env?.VITE_GEMINI_PROXY_URL?.trim());
+
   const getWelcomeContent = () => {
-    const modeLabel = sessionApiKey
-      ? 'Live Gemini 3.8 Flash + Deterministic Physics'
-      : 'Deterministic Offline Physics Engine (Add optional Gemini key below for live LLM synthesis)';
+    const modeLabel = hasHostedProxy
+      ? 'Gemini — hosted service (with deterministic physics fallback)'
+      : sessionApiKey
+      ? 'Gemini — user API key (Live LLM + Deterministic Physics)'
+      : 'Engine response — AI unavailable (Add optional Gemini key below for live LLM synthesis)';
     const profileText = userPreferences.vulnerabilityProfile.replace(/_/g, ' ');
     if (isUnavailable) {
       return `Engine: ${modeLabel}\nLive atmospheric measurements are unavailable for ${telemetry.city}, ${telemetry.state} (no fabricated readings used). Select a calibrated station in the header or ask a general protection question.`;
@@ -105,7 +109,7 @@ export const AiAssistantWorkspace: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const answer = await askBreatheWiseAssistant(
+      const answer = await askBreatheWiseAssistantWithMeta(
         q,
         messages,
         telemetry,
@@ -118,7 +122,8 @@ export const AiAssistantWorkspace: React.FC = () => {
       const botMsg: ChatMessage = {
         id: `b-${Date.now()}`,
         role: 'assistant',
-        content: answer,
+        content: answer.text,
+        sourceLabel: answer.source,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -238,8 +243,21 @@ export const AiAssistantWorkspace: React.FC = () => {
                 }`}
               >
                 {m.role === 'assistant' && (
-                  <div className="font-extrabold text-[#0C2340] mb-1.5">
-                    BreatheWise <span className="text-[#10B981]">AI</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <div className="font-extrabold text-[#0C2340]">
+                      BreatheWise <span className="text-[#10B981]">AI</span>
+                    </div>
+                    {m.sourceLabel && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          m.sourceLabel.startsWith('Gemini')
+                            ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                            : 'bg-[#F0F7FD] text-[#476788] border-[#DCEBF7]'
+                        }`}
+                      >
+                        {m.sourceLabel}
+                      </span>
+                    )}
                   </div>
                 )}
                 <div className="whitespace-pre-wrap">{m.content}</div>

@@ -1257,6 +1257,67 @@ async function runRealModuleTests() {
     const surviveAnchor = mod.anchorTelemetryWithObservation(delhiTel, { pm25: 220, hour: 6, source: 'Demo Survive' });
     const surviveOpt = mod.optimizeDayRoutine(defaultActs, surviveAnchor.anchoredTelemetry, 'normal_adult');
     assert(surviveAnchor.valid && surviveOpt.optimized.activities.find((a) => a.id === 'morning-run').startHour === 12, '220 µg/m³ @ 6 AM observation preserves 12 PM optimized run');
+
+    console.log('\n--- 31. Testing 3-Tier AI Priority, Source Labels & Robustness Category Breakdown ---');
+    const delhiWin = mod.calculateCleanAirWindow(delhiTel.hourly);
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('mock-proxy.example')) {
+        return { ok: true, json: async () => ({ text: 'Hosted proxy verified response.' }) };
+      }
+      throw new Error('Unexpected fetch');
+    };
+    const hostedRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Is it safe to exercise today?',
+      [],
+      delhiTel,
+      delhiWin,
+      'normal_adult',
+      undefined,
+      undefined,
+      undefined,
+      'https://mock-proxy.example/gemini'
+    );
+    assert(hostedRes.source === 'Gemini — hosted service' && hostedRes.text.includes('Hosted proxy verified'), 'Priority 1: Hosted proxy returns Gemini — hosted service');
+
+    globalThis.fetch = async () => ({ ok: false, status: 503 });
+    const userKeyRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Is it safe to exercise today?',
+      [],
+      delhiTel,
+      delhiWin,
+      'normal_adult',
+      'user-test-key',
+      undefined,
+      () => ({
+        startChat: () => ({
+          sendMessage: async () => ({ response: { text: () => 'User key verified response.' } }),
+        }),
+      }),
+      'https://mock-proxy.example/gemini'
+    );
+    assert(userKeyRes.source === 'Gemini — user API key' && userKeyRes.text.includes('User key verified'), 'Priority 2: Falls back to user API key when hosted proxy fails');
+
+    const engineFallbackRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Is it safe to exercise today?',
+      [],
+      delhiTel,
+      delhiWin,
+      'normal_adult',
+      undefined,
+      undefined,
+      undefined,
+      'https://mock-proxy.example/gemini'
+    );
+    assert(engineFallbackRes.source === 'Engine response — AI unavailable' && engineFallbackRes.text.includes('Delhi'), 'Priority 3: Falls back to deterministic engine with Engine response — AI unavailable');
+
+    const delhiRob = mod.evaluateDayTwinRobustness(defaultActs, mod.optimizeDayRoutine(defaultActs, delhiTel, 'normal_adult').optimized.activities, delhiTel);
+    assert(
+      delhiRob.categorySummary &&
+        delhiRob.categorySummary.magnitude.total === 5 &&
+        delhiRob.categorySummary.shape.total === 3 &&
+        delhiRob.categorySummary.combined.total === 1,
+      'Robustness exposes magnitude (5), shape (3), and combined (1) category breakdown'
+    );
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

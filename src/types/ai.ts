@@ -23,11 +23,17 @@ export interface GroundedAiLivingPlan {
   scientificConfidence: string;
 }
 
+export type AiResponseSource =
+  | 'Gemini — hosted service'
+  | 'Gemini — user API key'
+  | 'Engine response — AI unavailable';
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: string;
+  sourceLabel?: AiResponseSource;
   contextSummary?: string;
   suggestedFollowUps?: string[];
 }

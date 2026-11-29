@@ -77,7 +77,7 @@ export const LandingPage: React.FC = () => {
               Real-time air quality, exposure insights, and personalized protection for healthier urban living.
             </p>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => handleEnterApp()}
@@ -85,6 +85,14 @@ export const LandingPage: React.FC = () => {
               >
                 <span>Enter Air Intelligence</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('daytwin')}
+                className="inline-flex items-center space-x-1.5 px-5 py-3.5 rounded-full text-sm font-bold bg-white/85 hover:bg-white text-[#0369A1] border border-[#BAE6FD] shadow-sm transition-all cursor-pointer"
+              >
+                <span>Open Air Day Twin</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
