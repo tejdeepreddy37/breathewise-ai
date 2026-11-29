@@ -38,4 +38,5 @@ export interface ChatMessage {
   contextSummary?: string;
   suggestedFollowUps?: string[];
   evidence?: OperationEvidence;
+  evidences?: OperationEvidence[];
 }

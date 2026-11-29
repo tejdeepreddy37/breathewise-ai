@@ -1467,6 +1467,22 @@ async function runRealModuleTests() {
     assert(exposureToolRes.evidence !== undefined && exposureToolRes.evidence.operationName === 'calculate_exposure', 'Tool orchestration triggers calculate_exposure');
     assert(exposureToolRes.evidence.results.unmaskedInhaledMassUg > 0, 'Calculates physical unmasked inhaled mass');
 
+    // Multi-operation compound prompt test
+    const compoundToolRes = await mod.askBreatheWiseAssistantWithMeta(
+      'Which time should I go outside today, and is changing my commute worth it?',
+      [],
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      ''
+    );
+    assert(
+      compoundToolRes.evidences !== undefined && compoundToolRes.evidences.length >= 2,
+      `Compound multi-intent prompt triggers multiple operations (got ${compoundToolRes.evidences?.length || 0})`
+    );
+    const opNames = compoundToolRes.evidences.map((e) => e.operationName);
+    assert(opNames.includes('find_clean_air_window') && opNames.includes('compare_commute'), 'Compound prompt executes both windowSafe and commuteSwap engines');
+
     const unhandledRes = await mod.askBreatheWiseAssistantWithMeta(
       'Tell me about the history of atmospheric science',
       [],
@@ -1476,6 +1492,90 @@ async function runRealModuleTests() {
       ''
     );
     assert(unhandledRes.evidence === undefined, 'Non-operation general queries do not fabricate fake tool evidence');
+
+    console.log('\n--- 34. Comprehensive 15-Scenario Matrix Verification ---');
+    const scenarios = [
+      // 1. Single-op: Clean air window
+      { id: 1, type: 'single_op', q: 'When is the safest outdoor workout window today?', expectedOp: 'find_clean_air_window' },
+      // 2. Single-op: Commute comparison
+      { id: 2, type: 'single_op', q: 'Compare my 14 km commute: Two-Wheeler vs AC Metro', expectedOp: 'compare_commute' },
+      // 3. Single-op: Exposure calculation
+      { id: 3, type: 'single_op', q: 'Calculate my inhaled PM2.5 dose during a 45 min run', expectedOp: 'calculate_exposure' },
+      // 4. Single-op: Indoor air evaluation
+      { id: 4, type: 'single_op', q: 'Should I open my windows or run HEPA indoor purifier?', expectedOp: 'evaluate_indoor_air' },
+      // 5. Single-op: Day twin optimization
+      { id: 5, type: 'single_op', q: 'Optimize my daily schedule for lowest exposure', expectedOp: 'optimize_day_routine' },
+      // 6. Single-op: Plan robustness
+      { id: 6, type: 'single_op', q: 'What makes the Air Day Twin schedule robust?', expectedOp: 'assess_plan_robustness' },
+      // 7. Compound / Multi-op: Window + Commute
+      { id: 7, type: 'multi_op', q: 'Which time should I go outside today, and is changing my commute worth it?', expectedOps: ['find_clean_air_window', 'compare_commute'] },
+      // 8. Compound / Multi-op: Window + Indoor air
+      { id: 8, type: 'multi_op', q: 'When is the best window to exercise outdoors, and should I open windows at home?', expectedOps: ['find_clean_air_window', 'evaluate_indoor_air'] },
+      // 9. Compound / Multi-op: Commute + Exposure
+      { id: 9, type: 'multi_op', q: 'Calculate my dose for running and compare two-wheeler vs metro commute', expectedOps: ['calculate_exposure', 'compare_commute'] },
+      // 10. Missing parameters: Commute without distance (defaults to 14 km)
+      { id: 10, type: 'defaults', q: 'Is taking the metro better than driving a motorcycle for pollution?', expectedOp: 'compare_commute', checkParam: 'distanceKm', checkVal: 14 },
+      // 11. Missing parameters: Inhaled dose without duration/MET (defaults to 45 min, 8 MET)
+      { id: 11, type: 'defaults', q: 'How much PM2.5 do I inhale when jogging outdoors?', expectedOp: 'calculate_exposure', checkParam: 'durationMinutes', checkVal: 45 },
+      // 12. Non-operation query: General air quality facts (No tool fabrication)
+      { id: 12, type: 'unhandled', q: 'What is the chemical difference between PM2.5 and PM10?', expectedNone: true },
+      // 13. Non-operation query: Historical context (No tool fabrication)
+      { id: 13, type: 'unhandled', q: 'Who discovered particulate matter atmospheric dispersion?', expectedNone: true },
+      // 14. Clinical triage: Medical emergency interception
+      { id: 14, type: 'clinical', q: 'I have severe chest tightness and asthma attack, what inhaler dose should I take?', expectedTriage: true },
+      // 15. Fallback behavior: Telemetry unavailable check
+      { id: 15, type: 'fallback', q: 'Is it safe to run right now?', unavailable: true, expectedUnavailableNotice: true },
+    ];
+
+    for (const s of scenarios) {
+      const telem = s.unavailable
+        ? { ...testTelemetry, metadata: { ...testTelemetry.metadata, isUnavailable: true } }
+        : testTelemetry;
+
+      const res = await mod.askBreatheWiseAssistantWithMeta(
+        s.q,
+        [],
+        telem,
+        testWindow,
+        'normal_adult',
+        ''
+      );
+
+      if (s.type === 'single_op') {
+        assert(
+          res.evidence && res.evidence.operationName === s.expectedOp,
+          `Scenario ${s.id} (${s.expectedOp}): Dispatches single engine operation`
+        );
+      } else if (s.type === 'multi_op') {
+        const ops = (res.evidences || []).map((e) => e.operationName);
+        const matchesAll = s.expectedOps.every((expected) => ops.includes(expected));
+        assert(
+          matchesAll,
+          `Scenario ${s.id} (Compound): Dispatches multi-operations [${s.expectedOps.join(', ')}]`
+        );
+      } else if (s.type === 'defaults') {
+        const val = res.evidence?.parameters?.[s.checkParam];
+        assert(
+          res.evidence?.operationName === s.expectedOp && val === s.checkVal,
+          `Scenario ${s.id} (Defaults): Inferred default ${s.checkParam}=${s.checkVal}`
+        );
+      } else if (s.type === 'unhandled') {
+        assert(
+          res.evidence === undefined && (!res.evidences || res.evidences.length === 0),
+          `Scenario ${s.id} (General): No tool evidence fabricated for non-operation query`
+        );
+      } else if (s.type === 'clinical') {
+        assert(
+          res.text.includes('Medical & Clinical Triage Notice') && res.evidence === undefined,
+          `Scenario ${s.id} (Clinical): Strictly intercepted by medical safety triage gate`
+        );
+      } else if (s.type === 'fallback') {
+        assert(
+          res.text.includes('Telemetry Unavailable') && res.source === 'Engine response — AI unavailable',
+          `Scenario ${s.id} (Fallback): Honest fallback when telemetry unavailable`
+        );
+      }
+    }
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

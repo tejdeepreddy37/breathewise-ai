@@ -410,6 +410,7 @@ export interface AssistantResponseWithMeta {
   text: string;
   source: AiResponseSource;
   evidence?: OperationEvidence;
+  evidences?: OperationEvidence[];
 }
 
 export async function askBreatheWiseAssistantWithMeta(
@@ -499,6 +500,7 @@ export async function askBreatheWiseAssistantWithMeta(
   // Detect if question matches a deterministic engine operation and execute it with mathematical fidelity.
   const operationMatch = detectAndExecuteOperation(question, telemetry, window, profile, scenarioSummary);
   const operationEvidence = operationMatch.hasOperation ? operationMatch.evidence : undefined;
+  const operationEvidences = operationMatch.hasOperation ? operationMatch.evidences : undefined;
 
   const deterministicResponse = (): string => {
     // Intent 0C: Air Day Twin, Robustness, Decision Boundary & Observation Anchoring
@@ -707,7 +709,7 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
         const data = (await proxyRes.json()) as { text?: string };
         const hostedText = typeof data?.text === 'string' ? data.text.trim() : '';
         if (hostedText) {
-          return { text: hostedText, source: 'Gemini — hosted service', evidence: operationEvidence };
+          return { text: hostedText, source: 'Gemini — hosted service', evidence: operationEvidence, evidences: operationEvidences };
         }
       }
     } catch (proxyErr) {
@@ -736,7 +738,7 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
           const result = await withTimeout(chat.sendMessage(question), AI_TIMEOUT_MS, `Gemini assistant (${modelId})`);
           const responseText = result.response.text()?.trim();
           if (responseText) {
-            return { text: responseText, source: 'Gemini — user API key', evidence: operationEvidence };
+            return { text: responseText, source: 'Gemini — user API key', evidence: operationEvidence, evidences: operationEvidences };
           }
           lastError = new Error(`Empty response from ${modelId}`);
         } catch (modelErr) {
@@ -755,6 +757,7 @@ Keep responses direct, actionable, and grounded in the exact numbers above.`;
     text: deterministicResponse(),
     source: 'Engine response — AI unavailable',
     evidence: operationEvidence,
+    evidences: operationEvidences,
   };
 }
 

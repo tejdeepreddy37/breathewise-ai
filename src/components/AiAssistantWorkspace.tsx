@@ -125,6 +125,7 @@ export const AiAssistantWorkspace: React.FC = () => {
         content: answer.text,
         sourceLabel: answer.source,
         evidence: answer.evidence,
+        evidences: answer.evidences,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -263,15 +264,15 @@ export const AiAssistantWorkspace: React.FC = () => {
                 )}
                 <div className="whitespace-pre-wrap">{m.content}</div>
 
-                {m.evidence && (
-                  <details className="mt-3 pt-2.5 border-t border-[#E6F1FA] text-xs group">
+                {((m.evidences && m.evidences.length > 0) ? m.evidences : (m.evidence ? [m.evidence] : [])).map((ev, evIdx) => (
+                  <details key={evIdx} className="mt-3 pt-2.5 border-t border-[#E6F1FA] text-xs group">
                     <summary className="font-bold text-[#0284C7] flex items-center space-x-1.5 cursor-pointer select-none hover:text-[#0369A1] transition-colors">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-                      <span>Verified Engine Evidence: {m.evidence.description}</span>
+                      <span>Verified Engine Evidence: {ev.description}</span>
                     </summary>
                     <div className="mt-2.5 p-3 rounded-xl bg-[#F8FBFF] border border-[#DCEBF7] space-y-2 text-[11px] text-[#334E68]">
                       <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#5A7896]">
-                        <span>Engine: <strong className="text-[#0C2340] font-mono">{m.evidence.engine}</strong></span>
+                        <span>Engine: <strong className="text-[#0C2340] font-mono">{ev.engine}</strong></span>
                         <span className="font-semibold px-2 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1]">Deterministic Verification</span>
                       </div>
 
@@ -279,26 +280,26 @@ export const AiAssistantWorkspace: React.FC = () => {
                         <div className="p-2 rounded-lg bg-white border border-[#E5EEF6]">
                           <div className="text-[10px] font-bold text-[#5A7896] uppercase">Input Parameters</div>
                           <pre className="text-[10px] font-mono mt-1 text-[#0C2340] overflow-x-auto whitespace-pre-wrap">
-                            {JSON.stringify(m.evidence.parameters, null, 2)}
+                            {JSON.stringify(ev.parameters, null, 2)}
                           </pre>
                         </div>
-                        <div className="p-2 rounded-lg bg-white border border-[#E5EEF6]">
+                        <div className="p-2 rounded-lg bg-white border border-[#059669] uppercase">
                           <div className="text-[10px] font-bold text-[#059669] uppercase">Engine Computed Outputs</div>
                           <pre className="text-[10px] font-mono mt-1 text-[#0C2340] overflow-x-auto whitespace-pre-wrap">
-                            {JSON.stringify(m.evidence.results, null, 2)}
+                            {JSON.stringify(ev.results, null, 2)}
                           </pre>
                         </div>
                       </div>
 
                       <div className="text-[10.5px] text-[#5A7896] pt-1">
-                        <strong>Assumptions:</strong> {m.evidence.assumptions.join(' • ')}
+                        <strong>Assumptions:</strong> {ev.assumptions.join(' • ')}
                       </div>
                       <div className="text-[10.5px] text-[#476788] italic">
-                        <strong>Sensitivity:</strong> {m.evidence.sensitivityNote}
+                        <strong>Sensitivity:</strong> {ev.sensitivityNote}
                       </div>
                     </div>
                   </details>
-                )}
+                ))}
               </div>
 
               {m.role === 'user' && (
