@@ -283,9 +283,9 @@ export const AiAssistantWorkspace: React.FC = () => {
                             {JSON.stringify(ev.parameters, null, 2)}
                           </pre>
                         </div>
-                        <div className="p-2 rounded-lg bg-white border border-[#059669] uppercase">
+                        <div className="p-2 rounded-lg bg-white border border-[#E5EEF6]">
                           <div className="text-[10px] font-bold text-[#059669] uppercase">Engine Computed Outputs</div>
-                          <pre className="text-[10px] font-mono mt-1 text-[#0C2340] overflow-x-auto whitespace-pre-wrap">
+                          <pre className="text-[10px] font-mono mt-1 text-[#0C2340] overflow-x-auto whitespace-pre-wrap normal-case">
                             {JSON.stringify(ev.results, null, 2)}
                           </pre>
                         </div>
