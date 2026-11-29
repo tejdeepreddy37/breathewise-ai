@@ -468,6 +468,7 @@ export const DayTwinWorkspace: React.FC = () => {
               type="button"
               onClick={() => setHasOptimized(true)}
               disabled={!result.hasValidData}
+              aria-label={hasOptimized ? 'Re-Optimize daily routine schedule' : 'Optimize daily routine schedule'}
               className="flex-1 inline-flex items-center justify-center space-x-2 py-2.5 px-4 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:brightness-105 disabled:opacity-50 text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(14,165,233,0.3)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               <Sparkles className="w-3.5 h-3.5" />

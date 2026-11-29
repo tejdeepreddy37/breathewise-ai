@@ -436,7 +436,8 @@ export function detectAndExecuteOperation(
     };
   }
 
-  const combinedNarrative = ops.map((op) => op.narrative).join('\n\n---\n\n');
+  const scenarioNote = scenarioSummary ? `\n\nActive Scenario Context: ${scenarioSummary}` : '';
+  const combinedNarrative = ops.map((op) => op.narrative).join('\n\n---\n\n') + scenarioNote;
   const allEvidences = ops.map((op) => op.evidence);
 
   return {

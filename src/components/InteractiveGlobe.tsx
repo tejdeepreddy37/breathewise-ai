@@ -184,144 +184,13 @@ function latLonToVector3(lat: number, lon: number, radius: number): THREE.Vector
   return new THREE.Vector3(x, y, z);
 }
 
-// Generate realistic procedural Earth texture with continents, elevation relief, and night city lights
-function createEarthCanvasTexture(): THREE.CanvasTexture {
-  const width = 2048;
-  const height = 1024;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return new THREE.CanvasTexture(canvas);
-
-  // Deep ocean blue-teal base
-  const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
-  oceanGrad.addColorStop(0, '#041026');
-  oceanGrad.addColorStop(0.3, '#06203D');
-  oceanGrad.addColorStop(0.5, '#082B4E');
-  oceanGrad.addColorStop(0.7, '#06203D');
-  oceanGrad.addColorStop(1, '#041026');
-  ctx.fillStyle = oceanGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Continental landmasses coordinates helper (lat, lon) -> (x, y)
-  const mapPoint = (lat: number, lon: number): [number, number] => {
-    const x = ((lon + 180) / 360) * width;
-    const y = ((90 - lat) / 180) * height;
-    return [x, y];
-  };
-
-  const drawLandmass = (coords: Array<[number, number]>, fill = '#1A4D43', stroke = '#246B5C') => {
-    ctx.beginPath();
-    coords.forEach(([lat, lon], idx) => {
-      const [x, y] = mapPoint(lat, lon);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  };
-
-  // Indian Subcontinent
-  drawLandmass([
-    [36, 74], [35, 78], [32, 79], [28, 88], [27, 89], [22, 90], [21, 87],
-    [16, 82], [13, 80], [10, 80], [8, 77], [10, 76], [15, 74], [19, 73],
-    [23, 69], [25, 68], [30, 71], [33, 72], [36, 74]
-  ], '#205E50', '#2E806D');
-
-  // Sri Lanka
-  drawLandmass([[9.5, 80.5], [8.5, 81.5], [6.5, 81.5], [6.5, 80], [8, 79.5]], '#205E50', '#2E806D');
-
-  // Southeast Asia & Indonesia
-  drawLandmass([
-    [22, 98], [20, 107], [15, 108], [11, 103], [8, 103], [1, 104], [6, 100], [15, 96], [22, 98]
-  ], '#1B5446');
-  drawLandmass([[-5, 105], [-6, 106], [-7.5, 110], [-8, 114], [-7, 114], [-6, 108]], '#1B5446');
-  drawLandmass([[5, 115], [4, 118], [0, 118], [-3, 115], [-2, 110], [1, 109]], '#1B5446');
-
-  // East Asia & China
-  drawLandmass([
-    [40, 120], [42, 130], [38, 128], [32, 122], [22, 114], [22, 108], [28, 98], [38, 90], [48, 85], [45, 110], [40, 120]
-  ], '#225B4C');
-
-  // Middle East & Arabian Peninsula
-  drawLandmass([
-    [32, 35], [30, 48], [25, 56], [23, 59], [15, 54], [12, 44], [16, 42], [28, 34], [32, 35]
-  ], '#3B4E38', '#4C6648');
-
-  // Africa
-  drawLandmass([
-    [36, 10], [32, 32], [22, 37], [12, 51], [5, 48], [-10, 40], [-25, 33], [-34, 19], [-30, 17],
-    [-15, 12], [0, 9], [5, 2], [5, -5], [10, -14], [15, -17], [28, -13], [36, -5], [36, 10]
-  ], '#26594B', '#347564');
-
-  // Europe
-  drawLandmass([
-    [36, -6], [43, -9], [48, -5], [52, 2], [55, 8], [58, 15], [60, 28], [55, 38], [45, 36], [40, 26], [38, 22], [36, 15], [36, -6]
-  ], '#2A6658', '#388270');
-
-  // Australia
-  drawLandmass([
-    [-12, 131], [-15, 136], [-12, 142], [-24, 153], [-37, 150], [-38, 140], [-35, 116], [-22, 114], [-15, 124], [-12, 131]
-  ], '#38573E', '#4B7354');
-
-  // Americas (Simplified contours)
-  drawLandmass([
-    [50, -125], [55, -95], [45, -65], [30, -80], [25, -97], [30, -115], [40, -124], [50, -125]
-  ], '#22594D');
-  drawLandmass([
-    [10, -75], [5, -52], [-10, -36], [-23, -43], [-40, -62], [-55, -68], [-35, -72], [-5, -80], [10, -75]
-  ], '#1E5246');
-
-  // Add luminous city light dots in populated regions
-  ctx.fillStyle = '#FDE047';
-  const addCityGlow = (lat: number, lon: number, r: number) => {
-    const [x, y] = mapPoint(lat, lon);
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-    grad.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
-    grad.addColorStop(0.3, 'rgba(245, 158, 11, 0.5)');
-    grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 4, 0, Math.PI * 2);
-    ctx.fill();
-  };
-
-  // Major Indian and Asian city lights clusters
-  addCityGlow(28.6, 77.2, 5); // Delhi
-  addCityGlow(19.0, 72.8, 5); // Mumbai
-  addCityGlow(13.0, 77.6, 4); // Bengaluru
-  addCityGlow(22.5, 88.3, 4); // Kolkata
-  addCityGlow(13.0, 80.2, 4); // Chennai
-  addCityGlow(17.4, 78.4, 3.5); // Hyderabad
-  addCityGlow(18.5, 73.8, 3.5); // Pune
-  addCityGlow(25.0, 85.0, 3); // Gangetic belt
-  addCityGlow(31.5, 74.3, 3); // Lahore/Punjab
-  addCityGlow(-6.2, 106.8, 4); // Jakarta
-  addCityGlow(1.3, 103.8, 3.5); // Singapore
-  addCityGlow(13.7, 100.5, 3.5); // Bangkok
-  addCityGlow(31.2, 121.4, 4); // Shanghai
-  addCityGlow(35.6, 139.6, 4.5); // Tokyo
-  addCityGlow(25.2, 55.3, 3.5); // Dubai
-  addCityGlow(51.5, -0.1, 4); // London
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.ClampToEdgeWrapping;
-  return texture;
-}
-
 export const InteractiveGlobe: React.FC<{
   onExploreCity?: (cityId: string) => void;
-  activeView?: 'globe' | 'map';
-  onToggleView?: (view: 'globe' | 'map') => void;
-}> = ({ onExploreCity, activeView = 'globe', onToggleView }) => {
+  activeView?: "globe" | "map";
+  onToggleView?: (view: "globe" | "map") => void;
+}> = ({ onExploreCity }) => {
   const { selectedCityId, selectCity } = useApp();
-  const [activePinId, setActivePinId] = useState<string>('');
+  const [activePinId, setActivePinId] = useState<string>("");
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasMountRef = useRef<HTMLDivElement>(null);
 
@@ -330,8 +199,6 @@ export const InteractiveGlobe: React.FC<{
     Array<{ city: GlobeCity; x: number; y: number; isVisible: boolean }>
   >([]);
 
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
   const isDraggingRef = useRef<boolean>(false);
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -576,7 +443,6 @@ export const InteractiveGlobe: React.FC<{
   // Pointer Drag Interaction Handlers
   const handlePointerDown = (e: React.PointerEvent) => {
     isDraggingRef.current = true;
-    setIsDragging(true);
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -597,13 +463,10 @@ export const InteractiveGlobe: React.FC<{
 
   const handlePointerUp = (e: React.PointerEvent) => {
     isDraggingRef.current = false;
-    setIsDragging(false);
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {}
   };
-
-  const activeCity = GLOBE_CITIES.find((c) => c.id === selectedCityId) || GLOBE_CITIES[1]; // Bengaluru or selected
 
   return (
     <div

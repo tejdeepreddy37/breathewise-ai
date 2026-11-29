@@ -351,6 +351,7 @@ export const AiAssistantWorkspace: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowKeyModal((prev) => !prev)}
+              aria-expanded={showKeyModal}
               aria-label="Gemini API Key Settings"
               title={sessionApiKey ? 'Gemini Key Active (Click to manage)' : 'Optional Session Gemini Key'}
               className={`p-2.5 rounded-xl border transition-all cursor-pointer shrink-0 ${
@@ -367,6 +368,7 @@ export const AiAssistantWorkspace: React.FC = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about air quality, health tips, or exposure..."
+              aria-label="Ask about air quality, health tips, or exposure"
               className="flex-1 bg-white border border-[#DCEBF7] rounded-xl px-4 py-2.5 text-xs text-[#0C2340] placeholder:text-[#7B97B2] focus:outline-none focus:ring-2 focus:ring-[#0EA5E9]/25 focus:border-[#0EA5E9] transition-all"
             />
             <button

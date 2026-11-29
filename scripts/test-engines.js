@@ -1839,6 +1839,57 @@ async function runRealModuleTests() {
         deployContent.includes('parsed.hostname === "localhost"'),
       'CI/CD deploy.yml enforces strict URL validation (HTTPS, no embedded spaces, non-empty, non-localhost)'
     );
+
+    // --- 46. Final Score Optimization & Accessibility Contracts ---
+    console.log('\n--- 46. Testing Code Quality, Zero Dead Code & Accessibility Enhancements ---');
+
+    // 46.1 Scenario Summary in operationRouter narrative
+    const opWithScenario = mod.detectAndExecuteOperation(
+      'Compare my 15 km commute: Two-Wheeler vs AC Metro',
+      testTelemetry,
+      testWindow,
+      'normal_adult',
+      'Day Twin: 2-hour workout moved to clean air window'
+    );
+    assert(
+      opWithScenario.hasOperation &&
+        opWithScenario.narrative.includes('Active Scenario Context: Day Twin: 2-hour workout moved to clean air window'),
+      'operationRouter incorporates active scenario context into compound narrative'
+    );
+
+    // 46.2 IndiaLocationPicker accessibility contracts
+    const locPickerSrc = fs.readFileSync(path.join(rootDir, 'src/components/IndiaLocationPicker.tsx'), 'utf-8');
+    assert(
+      locPickerSrc.includes('role="dialog"') &&
+        locPickerSrc.includes('aria-label="India-Wide Location Search"') &&
+        locPickerSrc.includes('aria-label="Search Indian cities, towns, or districts"') &&
+        locPickerSrc.includes('searchInputRef.current?.focus()'),
+      'IndiaLocationPicker implements accessible dialog role, labeled inputs, and autofocus'
+    );
+
+    // 46.3 AiAssistantWorkspace accessibility contracts
+    const aiSrc = fs.readFileSync(path.join(rootDir, 'src/components/AiAssistantWorkspace.tsx'), 'utf-8');
+    assert(
+      aiSrc.includes('aria-label="Ask about air quality, health tips, or exposure"') &&
+        aiSrc.includes('aria-expanded={showKeyModal}'),
+      'AiAssistantWorkspace labels chat input and exposes aria-expanded on key toggle'
+    );
+
+    // 46.4 DayTwinWorkspace primary button accessibility
+    const dtSrc = fs.readFileSync(path.join(rootDir, 'src/components/DayTwinWorkspace.tsx'), 'utf-8');
+    assert(
+      dtSrc.includes("aria-label={hasOptimized ? 'Re-Optimize daily routine schedule' : 'Optimize daily routine schedule'}"),
+      'DayTwinWorkspace primary action button has descriptive dynamic aria-label'
+    );
+
+    // 46.5 InteractiveGlobe dead code elimination
+    const globeSrc = fs.readFileSync(path.join(rootDir, 'src/components/InteractiveGlobe.tsx'), 'utf-8');
+    assert(
+      !globeSrc.includes('createEarthCanvasTexture') &&
+        !globeSrc.includes('const [zoomLevel') &&
+        !globeSrc.includes('const activeCity ='),
+      'InteractiveGlobe eliminated unused texture generator and dead state variables'
+    );
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

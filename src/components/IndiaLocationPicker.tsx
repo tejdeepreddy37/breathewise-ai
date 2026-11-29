@@ -21,6 +21,17 @@ export const IndiaLocationPicker: React.FC = () => {
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      const timer = window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -31,6 +42,7 @@ export const IndiaLocationPicker: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsOpen(false);
+        triggerButtonRef.current?.focus();
       }
     };
     if (isOpen) {
@@ -95,6 +107,7 @@ export const IndiaLocationPicker: React.FC = () => {
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerButtonRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Select Indian Location"
@@ -108,7 +121,12 @@ export const IndiaLocationPicker: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-[310px] sm:w-[400px] rounded-2xl bg-white/98 backdrop-blur-xl border border-[#CBE0F2] shadow-elevated z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div
+          role="dialog"
+          aria-modal="false"
+          aria-label="India-Wide Location Search"
+          className="absolute right-0 mt-2 w-[310px] sm:w-[400px] rounded-2xl bg-white/98 backdrop-blur-xl border border-[#CBE0F2] shadow-elevated z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        >
           <div className="p-3.5 bg-gradient-to-b from-[#F0F7FD] to-white border-b border-[#E2EFFA] space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E4976]">
@@ -140,10 +158,12 @@ export const IndiaLocationPicker: React.FC = () => {
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#5A7896] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search any city, town, district, or state..."
+                aria-label="Search Indian cities, towns, or districts"
                 className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-[#CBE0F2] rounded-xl text-[#0F2C4C] placeholder-[#7B97B2] focus:outline-none focus:ring-2 focus:ring-[#0EA5E9]/30"
               />
               {isSearchingRemote && (
