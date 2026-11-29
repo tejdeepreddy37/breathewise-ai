@@ -109,239 +109,7 @@ export interface DayTwinOptimizationResult {
   validationError: string | null;
 }
 
-export const DAY_TWIN_PRESETS: DayRoutinePreset[] = [
-  {
-    id: 'urban_commuter',
-    name: 'Urban Commuter & Runner',
-    description: 'Morning run at 6 AM, two-wheeler commute at 8 AM & 5 PM, fixed 9–5 office/college hours.',
-    activities: [
-      {
-        id: 'sleep-am',
-        title: 'Sleep (Night)',
-        category: 'sleep',
-        startHour: 0,
-        endHour: 6,
-        environment: 'indoor',
-        activityIntensity: 'resting_sleep',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Fixed sleep schedule',
-      },
-      {
-        id: 'morning-run',
-        title: 'Outdoor Morning Run',
-        category: 'exercise',
-        startHour: 6,
-        endHour: 7,
-        environment: 'outdoor',
-        activityIntensity: 'outdoor_running',
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [6, 21],
-        constraintNote: 'Flexible 1h workout (6 AM – 9 PM)',
-      },
-      {
-        id: 'prep-am',
-        title: 'Breakfast & Morning Prep',
-        category: 'home',
-        startHour: 7,
-        endHour: 8,
-        environment: 'indoor',
-        activityIntensity: 'desk_office',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Fixed morning household routine',
-      },
-      {
-        id: 'commute-am',
-        title: 'Morning Commute',
-        category: 'commute',
-        startHour: 8,
-        endHour: 9,
-        environment: 'commute',
-        activityIntensity: 'light_walking',
-        commuteMode: 'two_wheeler_open',
-        commuteDistanceKm: 14,
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [8, 9],
-        constraintNote: 'Fixed 8 AM arrival window; transit mode flexible',
-      },
-      {
-        id: 'work-am',
-        title: 'Morning Work / College',
-        category: 'indoor_work',
-        startHour: 9,
-        endHour: 12,
-        environment: 'indoor',
-        activityIntensity: 'desk_office',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Immovable morning work / classes (9 AM – 12 PM)',
-      },
-      {
-        id: 'midday-break',
-        title: 'Midday Break (Flexible)',
-        category: 'home',
-        startHour: 12,
-        endHour: 13,
-        environment: 'indoor',
-        activityIntensity: 'desk_office',
-        maskType: 'none',
-        purifierOn: false,
-        movable: true,
-        allowedWindow: [6, 21],
-        constraintNote: 'Flexible 1h midday break',
-      },
-      {
-        id: 'work-pm',
-        title: 'Afternoon Work / College',
-        category: 'indoor_work',
-        startHour: 13,
-        endHour: 17,
-        environment: 'indoor',
-        activityIntensity: 'desk_office',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Immovable afternoon work / classes (1 PM – 5 PM)',
-      },
-      {
-        id: 'commute-pm',
-        title: 'Return Commute',
-        category: 'commute',
-        startHour: 17,
-        endHour: 18,
-        environment: 'commute',
-        activityIntensity: 'light_walking',
-        commuteMode: 'two_wheeler_open',
-        commuteDistanceKm: 14,
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [17, 18],
-        constraintNote: 'Fixed 5 PM departure; transit mode flexible',
-      },
-      {
-        id: 'errands-pm',
-        title: 'Outdoor Errands & Walk',
-        category: 'errands',
-        startHour: 18,
-        endHour: 19,
-        environment: 'outdoor',
-        activityIntensity: 'light_walking',
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [12, 21],
-        constraintNote: 'Flexible 1h errands (12 PM – 9 PM)',
-      },
-      {
-        id: 'home-pm',
-        title: 'Evening & Sleep at Home',
-        category: 'home',
-        startHour: 19,
-        endHour: 24,
-        environment: 'indoor',
-        activityIntensity: 'resting_sleep',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Fixed evening at home',
-      },
-    ],
-  },
-  {
-    id: 'family_pediatric',
-    name: 'Family & School Routine',
-    description: 'School drop-off by auto, indoor study, and afternoon outdoor play.',
-    activities: [
-      {
-        id: 'sleep-am',
-        title: 'Night Rest',
-        category: 'sleep',
-        startHour: 0,
-        endHour: 7,
-        environment: 'indoor',
-        activityIntensity: 'resting_sleep',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Fixed sleep hours',
-      },
-      {
-        id: 'school-commute-am',
-        title: 'School Drop-Off',
-        category: 'commute',
-        startHour: 7,
-        endHour: 8,
-        environment: 'commute',
-        activityIntensity: 'light_walking',
-        commuteMode: 'auto_rickshaw',
-        commuteDistanceKm: 8,
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [7, 8],
-        constraintNote: 'Fixed school bell; mode flexible',
-      },
-      {
-        id: 'school-core',
-        title: 'Classroom / Indoor Study',
-        category: 'indoor_work',
-        startHour: 8,
-        endHour: 15,
-        environment: 'indoor',
-        activityIntensity: 'desk_office',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Immovable school hours',
-      },
-      {
-        id: 'school-commute-pm',
-        title: 'Afternoon Pickup',
-        category: 'commute',
-        startHour: 15,
-        endHour: 16,
-        environment: 'commute',
-        activityIntensity: 'light_walking',
-        commuteMode: 'auto_rickshaw',
-        commuteDistanceKm: 8,
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [15, 16],
-        constraintNote: 'Fixed pickup time; mode flexible',
-      },
-      {
-        id: 'park-play',
-        title: 'Outdoor Park / Play',
-        category: 'exercise',
-        startHour: 18,
-        endHour: 19,
-        environment: 'outdoor',
-        activityIntensity: 'cycling_commute',
-        maskType: 'none',
-        movable: true,
-        allowedWindow: [15, 20],
-        constraintNote: 'Flexible 1h play (3 PM – 8 PM)',
-      },
-      {
-        id: 'home-evening',
-        title: 'Family Evening & Sleep',
-        category: 'home',
-        startHour: 19,
-        endHour: 24,
-        environment: 'indoor',
-        activityIntensity: 'resting_sleep',
-        maskType: 'none',
-        purifierOn: false,
-        movable: false,
-        constraintNote: 'Fixed family evening',
-      },
-    ],
-  },
-];
+export { DAY_TWIN_PRESETS } from "../data/dayTwinPresets";
 
 function formatHourShort(h: number): string {
   const norm = ((h % 24) + 24) % 24;
@@ -673,314 +441,377 @@ function formatHighPollutionExerciseCaveat(pm25: number): string {
     : '';
 }
 
+function buildUnavailableDayTwinResult(
+  inputActivities: DayActivity[],
+  cleanAirWindow: CleanAirWindow,
+  validationError: string | null
+): DayTwinOptimizationResult {
+  const emptyMetrics: DayTwinSummaryMetrics = {
+    activities: inputActivities.map((a) => ({
+      ...a,
+      inhaledUg: 0,
+      averageAmbientPm25: 0,
+      carbonKg: 0,
+    })),
+    totalInhaledUg: 0,
+    totalCarbonKg: 0,
+    topContributorTitle: "Unavailable",
+    topContributorUg: 0,
+    peakRiskHour: 0,
+    peakRiskUg: 0,
+  };
+
+  return {
+    hasValidData: false,
+    dataQualityLabel: validationError ? "Invalid Schedule" : "Telemetry Unavailable",
+    dataLimitationNote:
+      validationError ||
+      "Hourly atmospheric telemetry is unavailable for this location. Air Day Twin will not fabricate exposure reductions without real data.",
+    noMeaningfulImprovement: true,
+    zeroImprovementReason: validationError || "Missing hourly atmospheric telemetry.",
+    cleanAirWindow,
+    baseline: emptyMetrics,
+    optimized: emptyMetrics,
+    alternativePlan: {
+      label: "Unavailable",
+      description: "Cannot compute alternative plan without valid schedule and hourly data.",
+      totalInhaledUg: 0,
+      exposureSavedUg: 0,
+      exposureSavedPercent: 0,
+    },
+    exposureSavedUg: 0,
+    exposureSavedPercent: 0,
+    carbonSavedKg: 0,
+    hourlySeries: [],
+    decisions: [],
+    assumptions: [],
+    validationError,
+  };
+}
+
+function findFreeHourSlots(
+  working: DayActivity[],
+  excludeId: string,
+  duration: number,
+  minHour: number,
+  maxHour: number
+): number[] {
+  const occupied = new Array<boolean>(24).fill(false);
+  for (const act of working) {
+    if (act.id === excludeId) continue;
+    for (let h = act.startHour; h < act.endHour; h++) {
+      occupied[h] = true;
+    }
+  }
+  const candidates: number[] = [];
+  for (let s = Math.max(0, minHour); s <= Math.min(24 - duration, maxHour - duration); s++) {
+    let free = true;
+    for (let h = s; h < s + duration; h++) {
+      if (occupied[h]) {
+        free = false;
+        break;
+      }
+    }
+    if (free) candidates.push(s);
+  }
+  return candidates;
+}
+
+function optimizeOutdoorBlock(
+  working: DayActivity[],
+  index: number,
+  hourlyEnv: HourlyEnvPoint[],
+  decisions: DayDecisionAttribution[]
+): void {
+  const act = working[index];
+  const origEval = evaluateActivity(act, hourlyEnv).evaluated;
+  if (!act.movable) {
+    const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: false,
+      whatChanged: "Kept at original time",
+      whyChanged: `Marked as fixed (${act.constraintNote}).${safetyCaveat}`,
+      evidence: `Ambient PM2.5 averages ${origEval.averageAmbientPm25} µg/m³ (${origEval.inhaledUg} µg inhaled).`,
+      exposureDeltaUg: 0,
+      tradeOff: "None — constraint preserved.",
+      uncertainty: "Regional 0.4° (~45 km) grid model.",
+    });
+    return;
+  }
+
+  const [minH, maxH] = act.allowedWindow || [6, 21];
+  const dur = act.endHour - act.startHour;
+  let bestStart = act.startHour;
+  let bestUg = origEval.inhaledUg;
+  let swapPartnerIdx: number | null = null;
+
+  const freeStarts = findFreeHourSlots(working, act.id, dur, minH, maxH);
+  for (const s of freeStarts) {
+    const candidate: DayActivity = { ...act, startHour: s, endHour: s + dur };
+    const candUg = evaluateActivity(candidate, hourlyEnv).evaluated.inhaledUg;
+    if (candUg + 0.5 < bestUg) {
+      bestUg = candUg;
+      bestStart = s;
+      swapPartnerIdx = null;
+    }
+  }
+
+  for (let j = 0; j < working.length; j++) {
+    if (index === j) continue;
+    const partner = working[j];
+    if (!partner.movable || partner.environment === "commute") continue;
+    const partnerDur = partner.endHour - partner.startHour;
+    if (partnerDur !== dur) continue;
+    if (partner.startHour < minH || partner.endHour > maxH) continue;
+    const [pMin, pMax] = partner.allowedWindow || [0, 24];
+    if (act.startHour < pMin || act.endHour > pMax) continue;
+
+    const candAct: DayActivity = { ...act, startHour: partner.startHour, endHour: partner.endHour };
+    const candPartner: DayActivity = { ...partner, startHour: act.startHour, endHour: act.endHour };
+    const beforePair = origEval.inhaledUg + evaluateActivity(partner, hourlyEnv).evaluated.inhaledUg;
+    const afterPair =
+      evaluateActivity(candAct, hourlyEnv).evaluated.inhaledUg +
+      evaluateActivity(candPartner, hourlyEnv).evaluated.inhaledUg;
+
+    if (beforePair - afterPair > 1.0 && beforePair - afterPair > origEval.inhaledUg - bestUg) {
+      bestUg = evaluateActivity(candAct, hourlyEnv).evaluated.inhaledUg;
+      bestStart = partner.startHour;
+      swapPartnerIdx = j;
+    }
+  }
+
+  const deltaUg = +(origEval.inhaledUg - bestUg).toFixed(1);
+  if (bestStart !== act.startHour && deltaUg >= 1.0) {
+    const oldWindow = `${formatHourShort(act.startHour)}–${formatHourShort(act.endHour)}`;
+    const newWindow = `${formatHourShort(bestStart)}–${formatHourShort(bestStart + dur)}`;
+    if (swapPartnerIdx !== null) {
+      const partner = working[swapPartnerIdx];
+      working[swapPartnerIdx] = { ...partner, startHour: act.startHour, endHour: act.endHour };
+    }
+    working[index] = { ...act, startHour: bestStart, endHour: bestStart + dur };
+    const newAvgPm = evaluateActivity(working[index], hourlyEnv).evaluated.averageAmbientPm25;
+    const safetyCaveat = formatHighPollutionExerciseCaveat(newAvgPm);
+
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: true,
+      whatChanged: `Moved from ${oldWindow} to ${newWindow}`,
+      whyChanged: `Shifted out of higher-pollution hours (${origEval.averageAmbientPm25} µg/m³) into cleaner diurnal dispersion window (${newAvgPm} µg/m³).${safetyCaveat}`,
+      evidence: `PM2.5 drops from ${origEval.averageAmbientPm25} to ${newAvgPm} µg/m³ across ${dur}h at ${act.activityIntensity.replace(/_/g, " ")}.`,
+      exposureDeltaUg: deltaUg,
+      tradeOff: swapPartnerIdx !== null ? `Swaps slot with ${working[swapPartnerIdx].title}.` : "Uses an open flexible daytime slot.",
+      uncertainty: "Assumes planned activity intensity and diurnal model curve hold.",
+    });
+  } else {
+    const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: false,
+      whatChanged: "Kept at original time",
+      whyChanged: `No feasible alternative slot within your constraints offered a meaningful (>1 µg) exposure drop.${safetyCaveat}`,
+      evidence: `Original slot (${origEval.averageAmbientPm25} µg/m³) is already near-optimal within [${formatHourShort(minH)}–${formatHourShort(maxH)}].`,
+      exposureDeltaUg: 0,
+      tradeOff: "None.",
+      uncertainty: "Regional hourly CAMS resolution.",
+    });
+  }
+}
+
+function optimizeCommuteBlock(
+  working: DayActivity[],
+  index: number,
+  hourlyEnv: HourlyEnvPoint[],
+  decisions: DayDecisionAttribution[]
+): void {
+  const act = working[index];
+  const origEval = evaluateActivity(act, hourlyEnv).evaluated;
+  if (!act.movable || act.commuteMode === "ac_metro" || act.commuteMode === "work_from_home") {
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: false,
+      whatChanged: "Commute mode unchanged",
+      whyChanged: act.movable
+        ? "Already using low-exposure transit mode."
+        : `Commute constrained (${act.constraintNote}).`,
+      evidence: `Current mode inhales ~${origEval.inhaledUg} µg PM2.5 (${origEval.carbonKg} kg CO₂).`,
+      exposureDeltaUg: 0,
+      tradeOff: "None.",
+      uncertainty: "Corridor micro-environment infiltration factors.",
+    });
+    return;
+  }
+
+  const candidate: DayActivity = { ...act, commuteMode: "ac_metro" };
+  const metroEval = evaluateActivity(candidate, hourlyEnv).evaluated;
+  const deltaUg = +(origEval.inhaledUg - metroEval.inhaledUg).toFixed(1);
+  const minCommuteSavingUg = origEval.averageAmbientPm25 <= WHO_24H_PM25_BENCHMARK_UG_M3
+    ? MIN_COMMUTE_SAVING_CLEAN_AIR_UG
+    : MIN_COMMUTE_SAVING_POLLUTED_AIR_UG;
+
+  if (deltaUg >= minCommuteSavingUg && origEval.inhaledUg > 0 && deltaUg / origEval.inhaledUg >= 0.05) {
+    working[index] = candidate;
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: true,
+      whatChanged: `Switched ${(act.commuteMode || "transit").replace(/_/g, " ")} → Rapid AC Metro`,
+      whyChanged: "Avoids direct road-level tailpipe exhaust plume while keeping your exact departure window.",
+      evidence: `Inhaled PM2.5 drops from ${origEval.inhaledUg} µg to ${metroEval.inhaledUg} µg (and saves ${+(origEval.carbonKg - metroEval.carbonKg).toFixed(2)} kg CO₂).`,
+      exposureDeltaUg: deltaUg,
+      tradeOff:
+        "Includes ~10 min first/last-mile walking connection; assumes rapid AC Metro corridor is locally available along your route (not verified from live transit schedules).",
+      uncertainty: "Infiltration factors (0.32–1.30×) are modeled corridor averages.",
+    });
+  } else {
+    decisions.push({
+      activityId: act.id,
+      activityTitle: act.title,
+      changed: false,
+      whatChanged: "Commute unchanged",
+      whyChanged: "Available transit alternatives did not demonstrate a practically meaningful exposure benefit for this distance/pollution level.",
+      evidence: `Absolute difference was ${deltaUg} µg (${origEval.inhaledUg} µg vs ${metroEval.inhaledUg} µg).`,
+      exposureDeltaUg: 0,
+      tradeOff: "None.",
+      uncertainty: "Corridor infiltration averages.",
+    });
+  }
+}
+
+function optimizeIndoorBlock(
+  working: DayActivity[],
+  index: number,
+  hourlyEnv: HourlyEnvPoint[],
+  cleanAirWindow: CleanAirWindow,
+  decisions: DayDecisionAttribution[]
+): void {
+  const act = working[index];
+  const origEval = evaluateActivity(act, hourlyEnv).evaluated;
+  const indoorSafety = calculateIndoorRecommendations(
+    origEval.averageAmbientPm25,
+    cleanAirWindow,
+    act.startHour,
+    15,
+    hourlyEnv[act.startHour]?.o3 ?? 0,
+    "none"
+  );
+
+  if (origEval.averageAmbientPm25 > 30) {
+    const candidate: DayActivity = { ...act, purifierOn: true };
+    const purEval = evaluateActivity(candidate, hourlyEnv).evaluated;
+    const deltaUg = +(origEval.inhaledUg - purEval.inhaledUg).toFixed(1);
+    if (deltaUg >= 1.0) {
+      working[index] = candidate;
+      decisions.push({
+        activityId: act.id,
+        activityTitle: act.title,
+        changed: true,
+        whatChanged: `Activated HEPA Purifier (${indoorSafety.windowAction === "SEAL_COMPLETELY" ? "Windows Sealed" : "Controlled Ventilation"})`,
+        whyChanged: `${indoorSafety.safetyReason}`,
+        evidence: `Indoor inhaled PM2.5 across ${act.endHour - act.startHour}h drops from ${origEval.inhaledUg} µg to ${purEval.inhaledUg} µg.`,
+        exposureDeltaUg: deltaUg,
+        tradeOff: "Requires HEPA purifier power (~30–50W); keep windows closed when PM2.5 > 60 µg/m³.",
+        uncertainty: "Assumes closed concrete envelope (α = 0.45) and ~4.5 ACH HEPA CADR.",
+      });
+      return;
+    }
+  }
+
+  decisions.push({
+    activityId: act.id,
+    activityTitle: act.title,
+    changed: false,
+    whatChanged: act.movable ? "Schedule kept" : "Fixed indoor block",
+    whyChanged: `${act.constraintNote}; ${indoorSafety.safetyReason}`,
+    evidence: `Modeled indoor baseline averages ${Math.round(origEval.averageAmbientPm25 * 0.45)} µg/m³ (${origEval.inhaledUg} µg inhaled).`,
+    exposureDeltaUg: 0,
+    tradeOff: "None.",
+    uncertainty: "Envelope infiltration α = 0.45.",
+  });
+}
+
+function buildAlternativeN95Plan(
+  inputActivities: DayActivity[],
+  hourlyEnv: HourlyEnvPoint[],
+  baselineTotalUg: number
+): DayTwinOptimizationResult["alternativePlan"] {
+  const n95AltActivities = inputActivities.map((a) =>
+    a.environment === "outdoor" || a.environment === "commute" ? { ...a, maskType: "n95" as const } : a
+  );
+  const altSummary = summarizeDay(n95AltActivities, hourlyEnv);
+  const altSavedUg = +Math.max(0, baselineTotalUg - altSummary.metrics.totalInhaledUg).toFixed(1);
+  const altSavedPct =
+    baselineTotalUg > 0 ? Math.round((altSavedUg / baselineTotalUg) * 100) : 0;
+
+  return {
+    label: "Original Schedule + N95 Barrier",
+    description: "Keep all original times & transit modes, wearing a fitted N95 respirator during outdoor/commute blocks.",
+    totalInhaledUg: altSummary.metrics.totalInhaledUg,
+    exposureSavedUg: altSavedUg,
+    exposureSavedPercent: altSavedPct,
+  };
+}
+
+function buildHourlyExposureSeries(
+  hourlyEnv: HourlyEnvPoint[],
+  baselineSummary: ReturnType<typeof summarizeDay>,
+  optimizedSummary: ReturnType<typeof summarizeDay>
+): HourlyExposureSlot[] {
+  return hourlyEnv.map((env, h) => ({
+    hour: h,
+    label: formatHourShort(h),
+    ambientPm25: env.pm25,
+    cpcbAqi: env.cpcbAqi,
+    provenance: env.provenance,
+    baselineInhaledUg: baselineSummary.perHourTotals[h] ?? 0,
+    optimizedInhaledUg: optimizedSummary.perHourTotals[h] ?? 0,
+    baselineActivityTitle: baselineSummary.perHourTitle[h] ?? "Unscheduled",
+    optimizedActivityTitle: optimizedSummary.perHourTitle[h] ?? "Unscheduled",
+  }));
+}
+
 export function optimizeDayRoutine(
   inputActivities: DayActivity[],
   telemetry: EnvironmentalTelemetry,
-  profile: VulnerabilityProfile = 'normal_adult'
+  profile: VulnerabilityProfile = "normal_adult"
 ): DayTwinOptimizationResult {
   const validationError = validateDaySchedule(inputActivities);
   const cleanAirWindow = calculateCleanAirWindow(telemetry.hourly || []);
   const profileResult = buildHourlyProfile(telemetry);
 
   if (validationError || !profileResult.valid) {
-    const emptyMetrics: DayTwinSummaryMetrics = {
-      activities: inputActivities.map((a) => ({
-        ...a,
-        inhaledUg: 0,
-        averageAmbientPm25: 0,
-        carbonKg: 0,
-      })),
-      totalInhaledUg: 0,
-      totalCarbonKg: 0,
-      topContributorTitle: 'Unavailable',
-      topContributorUg: 0,
-      peakRiskHour: 0,
-      peakRiskUg: 0,
-    };
-
-    return {
-      hasValidData: false,
-      dataQualityLabel: validationError ? 'Invalid Schedule' : 'Telemetry Unavailable',
-      dataLimitationNote:
-        validationError ||
-        'Hourly atmospheric telemetry is unavailable for this location. Air Day Twin will not fabricate exposure reductions without real data.',
-      noMeaningfulImprovement: true,
-      zeroImprovementReason: validationError || 'Missing hourly atmospheric telemetry.',
-      cleanAirWindow,
-      baseline: emptyMetrics,
-      optimized: emptyMetrics,
-      alternativePlan: {
-        label: 'Unavailable',
-        description: 'Cannot compute alternative plan without valid schedule and hourly data.',
-        totalInhaledUg: 0,
-        exposureSavedUg: 0,
-        exposureSavedPercent: 0,
-      },
-      exposureSavedUg: 0,
-      exposureSavedPercent: 0,
-      carbonSavedKg: 0,
-      hourlySeries: [],
-      decisions: [],
-      assumptions: [],
-      validationError,
-    };
+    return buildUnavailableDayTwinResult(inputActivities, cleanAirWindow, validationError);
   }
 
   const hourlyEnv = profileResult.points;
   const baselineSummary = summarizeDay(inputActivities, hourlyEnv);
-
-  // Clone activities for deterministic optimization
   const working: DayActivity[] = inputActivities.map((a) => ({ ...a }));
   const decisions: DayDecisionAttribution[] = [];
 
-  // Track occupied hours for movable outdoor rescheduling (excluding the currently evaluated movable block)
-  const findFreeSlots = (
-    excludeId: string,
-    duration: number,
-    minHour: number,
-    maxHour: number
-  ): number[] => {
-    const occupied = new Array<boolean>(24).fill(false);
-    for (const act of working) {
-      if (act.id === excludeId) continue;
-      for (let h = act.startHour; h < act.endHour; h++) {
-        occupied[h] = true;
-      }
-    }
-    const candidates: number[] = [];
-    for (let s = Math.max(0, minHour); s <= Math.min(24 - duration, maxHour - duration); s++) {
-      let free = true;
-      for (let h = s; h < s + duration; h++) {
-        if (occupied[h]) {
-          free = false;
-          break;
-        }
-      }
-      if (free) candidates.push(s);
-    }
-    return candidates;
-  };
-
-  // Step 1: Optimize movable outdoor activities (find lowest-exposure feasible free slot; swap with flexible indoor if needed? Only free slots to guarantee zero overlap/displacement)
-  // Also evaluate swapping two movable blocks or shifting into unallocated/indoor-replaceable slots?
-  // Note: If the 24h day is 100% packed with fixed blocks, only unscheduled or other movable blocks can swap!
-  // Let's check: in our presets, if a user has a movable outdoor block (e.g. 6-7 AM) and fixed 9-5 work + fixed 7-8 PM home, wait:
-  // If 7-8 PM is fixed home, can 6-7 AM run move to 12-1 PM? Not if 9-5 work is immovable!
-  // Instead, can 6-7 AM run swap with 7-8 AM? No, 7-8 AM is fixed prep. Can it move to 7-8 PM / 3-4 PM?
-  // Wait: in `urban_commuter`, 12-5 PM is `Office / College Hours` (9-17). What if evening errands (6-7 PM) or morning run (6-7 AM) are movable, AND `Evening & Sleep at Home` (19-24) allows swapping an outdoor block into 19-21 (7-9 PM) OR `Office / College Hours` has a lunch break, OR `home` blocks yield 1 hour?
-  // Let's make sure the presets leave realistic flexible slots OR allow `home`/`errands` movable blocks to swap cleanly!
-  // Specifically: in `urban_commuter`, let `19:00-21:00` be `Evening Leisure at Home` (`movable: true`, `home`) and `21:00-24:00` be `Night Sleep` (`movable: false`), AND `12:00-13:00` be `Midday Break` (`movable: true`, `home`/`indoor_work`) so the optimizer genuinely tests moving a 6 AM run or 6 PM walk into the cleaner midday convective window (e.g. 12–1 PM) OR evening cleaner window without ever violating fixed work hours (9–12, 13–17)!
-  // Let's handle BOTH free-slot search AND pairwise swap with another `movable` lower-intensity block!
-
   for (let i = 0; i < working.length; i++) {
     const act = working[i];
-    if (act.environment === 'outdoor') {
-      const origEval = evaluateActivity(act, hourlyEnv).evaluated;
-      if (!act.movable) {
-        const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: false,
-          whatChanged: 'Kept at original time',
-          whyChanged: `Marked as fixed (${act.constraintNote}).${safetyCaveat}`,
-          evidence: `Ambient PM2.5 averages ${origEval.averageAmbientPm25} µg/m³ (${origEval.inhaledUg} µg inhaled).`,
-          exposureDeltaUg: 0,
-          tradeOff: 'None — constraint preserved.',
-          uncertainty: 'Regional 0.4° (~45 km) grid model.',
-        });
-        continue;
-      }
-
-      const [minH, maxH] = act.allowedWindow || [6, 21];
-      const dur = act.endHour - act.startHour;
-      let bestStart = act.startHour;
-      let bestUg = origEval.inhaledUg;
-      let swapPartnerIdx: number | null = null;
-
-      // 1a. Check free slots
-      const freeStarts = findFreeSlots(act.id, dur, minH, maxH);
-      for (const s of freeStarts) {
-        const candidate: DayActivity = { ...act, startHour: s, endHour: s + dur };
-        const candUg = evaluateActivity(candidate, hourlyEnv).evaluated.inhaledUg;
-        if (candUg + 0.5 < bestUg) {
-          bestUg = candUg;
-          bestStart = s;
-          swapPartnerIdx = null;
-        }
-      }
-
-      // 1b. Check swapping with another movable block of same duration (e.g., midday break)
-      for (let j = 0; j < working.length; j++) {
-        if (i === j) continue;
-        const partner = working[j];
-        if (!partner.movable || partner.environment === 'commute') continue;
-        const partnerDur = partner.endHour - partner.startHour;
-        if (partnerDur !== dur) continue;
-        if (partner.startHour < minH || partner.endHour > maxH) continue;
-        const [pMin, pMax] = partner.allowedWindow || [0, 24];
-        if (act.startHour < pMin || act.endHour > pMax) continue;
-
-        const candAct: DayActivity = { ...act, startHour: partner.startHour, endHour: partner.endHour };
-        const candPartner: DayActivity = { ...partner, startHour: act.startHour, endHour: act.endHour };
-        const beforePair = origEval.inhaledUg + evaluateActivity(partner, hourlyEnv).evaluated.inhaledUg;
-        const afterPair =
-          evaluateActivity(candAct, hourlyEnv).evaluated.inhaledUg +
-          evaluateActivity(candPartner, hourlyEnv).evaluated.inhaledUg;
-
-        if (beforePair - afterPair > 1.0 && beforePair - afterPair > origEval.inhaledUg - bestUg) {
-          bestUg = evaluateActivity(candAct, hourlyEnv).evaluated.inhaledUg;
-          bestStart = partner.startHour;
-          swapPartnerIdx = j;
-        }
-      }
-
-      const deltaUg = +(origEval.inhaledUg - bestUg).toFixed(1);
-      if (bestStart !== act.startHour && deltaUg >= 1.0) {
-        const oldWindow = `${formatHourShort(act.startHour)}–${formatHourShort(act.endHour)}`;
-        const newWindow = `${formatHourShort(bestStart)}–${formatHourShort(bestStart + dur)}`;
-        if (swapPartnerIdx !== null) {
-          const partner = working[swapPartnerIdx];
-          working[swapPartnerIdx] = { ...partner, startHour: act.startHour, endHour: act.endHour };
-        }
-        working[i] = { ...act, startHour: bestStart, endHour: bestStart + dur };
-        const newAvgPm = evaluateActivity(working[i], hourlyEnv).evaluated.averageAmbientPm25;
-        const safetyCaveat = formatHighPollutionExerciseCaveat(newAvgPm);
-
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: true,
-          whatChanged: `Moved from ${oldWindow} to ${newWindow}`,
-          whyChanged: `Shifted out of higher-pollution hours (${origEval.averageAmbientPm25} µg/m³) into cleaner diurnal dispersion window (${newAvgPm} µg/m³).${safetyCaveat}`,
-          evidence: `PM2.5 drops from ${origEval.averageAmbientPm25} to ${newAvgPm} µg/m³ across ${dur}h at ${act.activityIntensity.replace(/_/g, ' ')}.`,
-          exposureDeltaUg: deltaUg,
-          tradeOff: swapPartnerIdx !== null ? `Swaps slot with ${working[swapPartnerIdx].title}.` : 'Uses an open flexible daytime slot.',
-          uncertainty: 'Assumes planned activity intensity and diurnal model curve hold.',
-        });
-      } else {
-        const safetyCaveat = formatHighPollutionExerciseCaveat(origEval.averageAmbientPm25);
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: false,
-          whatChanged: 'Kept at original time',
-          whyChanged: `No feasible alternative slot within your constraints offered a meaningful (>1 µg) exposure drop.${safetyCaveat}`,
-          evidence: `Original slot (${origEval.averageAmbientPm25} µg/m³) is already near-optimal within [${formatHourShort(minH)}–${formatHourShort(maxH)}].`,
-          exposureDeltaUg: 0,
-          tradeOff: 'None.',
-          uncertainty: 'Regional hourly CAMS resolution.',
-        });
-      }
-    } else if (act.environment === 'commute' && act.commuteMode) {
-      const origEval = evaluateActivity(act, hourlyEnv).evaluated;
-      if (!act.movable || act.commuteMode === 'ac_metro' || act.commuteMode === 'work_from_home') {
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: false,
-          whatChanged: 'Commute mode unchanged',
-          whyChanged: act.movable
-            ? 'Already using low-exposure transit mode.'
-            : `Commute constrained (${act.constraintNote}).`,
-          evidence: `Current mode inhales ~${origEval.inhaledUg} µg PM2.5 (${origEval.carbonKg} kg CO₂).`,
-          exposureDeltaUg: 0,
-          tradeOff: 'None.',
-          uncertainty: 'Corridor micro-environment infiltration factors.',
-        });
-        continue;
-      }
-
-      const candidate: DayActivity = { ...act, commuteMode: 'ac_metro' };
-      const metroEval = evaluateActivity(candidate, hourlyEnv).evaluated;
-      const deltaUg = +(origEval.inhaledUg - metroEval.inhaledUg).toFixed(1);
-      const minCommuteSavingUg = origEval.averageAmbientPm25 <= WHO_24H_PM25_BENCHMARK_UG_M3
-        ? MIN_COMMUTE_SAVING_CLEAN_AIR_UG
-        : MIN_COMMUTE_SAVING_POLLUTED_AIR_UG;
-
-      if (deltaUg >= minCommuteSavingUg && origEval.inhaledUg > 0 && deltaUg / origEval.inhaledUg >= 0.05) {
-        working[i] = candidate;
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: true,
-          whatChanged: `Switched ${act.commuteMode.replace(/_/g, ' ')} → Rapid AC Metro`,
-          whyChanged: 'Avoids direct road-level tailpipe exhaust plume while keeping your exact departure window.',
-          evidence: `Inhaled PM2.5 drops from ${origEval.inhaledUg} µg to ${metroEval.inhaledUg} µg (and saves ${+(origEval.carbonKg - metroEval.carbonKg).toFixed(2)} kg CO₂).`,
-          exposureDeltaUg: deltaUg,
-          tradeOff:
-            'Includes ~10 min first/last-mile walking connection; assumes rapid AC Metro corridor is locally available along your route (not verified from live transit schedules).',
-          uncertainty: 'Infiltration factors (0.32–1.30×) are modeled corridor averages.',
-        });
-      } else {
-        decisions.push({
-          activityId: act.id,
-          activityTitle: act.title,
-          changed: false,
-          whatChanged: 'Commute unchanged',
-          whyChanged: 'Available transit alternatives did not demonstrate a practically meaningful exposure benefit for this distance/pollution level.',
-          evidence: `Absolute difference was ${deltaUg} µg (${origEval.inhaledUg} µg vs ${metroEval.inhaledUg} µg).`,
-          exposureDeltaUg: 0,
-          tradeOff: 'None.',
-          uncertainty: 'Corridor infiltration averages.',
-        });
-      }
-    } else if (act.environment === 'indoor' && (act.category === 'sleep' || act.category === 'home') && !act.purifierOn) {
-      const origEval = evaluateActivity(act, hourlyEnv).evaluated;
-      const indoorSafety = calculateIndoorRecommendations(
-        origEval.averageAmbientPm25,
-        cleanAirWindow,
-        act.startHour,
-        15,
-        hourlyEnv[act.startHour]?.o3 ?? 0,
-        'none'
-      );
-
-      // Enable HEPA purifier for home/sleep blocks when outdoor PM2.5 > 30 µg/m³ (above WHO/CPCB clean threshold)
-      if (origEval.averageAmbientPm25 > 30) {
-        const candidate: DayActivity = { ...act, purifierOn: true };
-        const purEval = evaluateActivity(candidate, hourlyEnv).evaluated;
-        const deltaUg = +(origEval.inhaledUg - purEval.inhaledUg).toFixed(1);
-        if (deltaUg >= 1.0) {
-          working[i] = candidate;
-          decisions.push({
-            activityId: act.id,
-            activityTitle: act.title,
-            changed: true,
-            whatChanged: `Activated HEPA Purifier (${indoorSafety.windowAction === 'SEAL_COMPLETELY' ? 'Windows Sealed' : 'Controlled Ventilation'})`,
-            whyChanged: `${indoorSafety.safetyReason}`,
-            evidence: `Indoor inhaled PM2.5 across ${act.endHour - act.startHour}h drops from ${origEval.inhaledUg} µg to ${purEval.inhaledUg} µg.`,
-            exposureDeltaUg: deltaUg,
-            tradeOff: 'Requires HEPA purifier power (~30–50W); keep windows closed when PM2.5 > 60 µg/m³.',
-            uncertainty: 'Assumes closed concrete envelope (α = 0.45) and ~4.5 ACH HEPA CADR.',
-          });
-          continue;
-        }
-      }
-
-      decisions.push({
-        activityId: act.id,
-        activityTitle: act.title,
-        changed: false,
-        whatChanged: act.movable ? 'Schedule kept' : 'Fixed indoor block',
-        whyChanged: `${act.constraintNote}; ${indoorSafety.safetyReason}`,
-        evidence: `Modeled indoor baseline averages ${Math.round(origEval.averageAmbientPm25 * 0.45)} µg/m³ (${origEval.inhaledUg} µg inhaled).`,
-        exposureDeltaUg: 0,
-        tradeOff: 'None.',
-        uncertainty: 'Envelope infiltration α = 0.45.',
-      });
+    if (act.environment === "outdoor") {
+      optimizeOutdoorBlock(working, i, hourlyEnv, decisions);
+    } else if (act.environment === "commute" && act.commuteMode) {
+      optimizeCommuteBlock(working, i, hourlyEnv, decisions);
+    } else if (act.environment === "indoor" && (act.category === "sleep" || act.category === "home") && !act.purifierOn) {
+      optimizeIndoorBlock(working, i, hourlyEnv, cleanAirWindow, decisions);
     } else if (!act.movable) {
       const origEval = evaluateActivity(act, hourlyEnv).evaluated;
       decisions.push({
         activityId: act.id,
         activityTitle: act.title,
         changed: false,
-        whatChanged: 'Fixed schedule preserved',
+        whatChanged: "Fixed schedule preserved",
         whyChanged: act.constraintNote,
         evidence: `Contributes ${origEval.inhaledUg} µg indoors across ${act.endHour - act.startHour}h.`,
         exposureDeltaUg: 0,
-        tradeOff: 'None — immovable constraint.',
-        uncertainty: 'Indoor envelope α = 0.45.',
+        tradeOff: "None — immovable constraint.",
+        uncertainty: "Indoor envelope α = 0.45.",
       });
     }
   }
@@ -993,29 +824,6 @@ export function optimizeDayRoutine(
       : 0;
   const carbonSavedKg = +Math.max(0, baselineSummary.metrics.totalCarbonKg - optimizedSummary.metrics.totalCarbonKg).toFixed(2);
 
-  // Alternative feasible plan: Keep original schedule times, add N95 barrier on outdoor/commute blocks
-  const n95AltActivities = inputActivities.map((a) =>
-    a.environment === 'outdoor' || a.environment === 'commute' ? { ...a, maskType: 'n95' as const } : a
-  );
-  const altSummary = summarizeDay(n95AltActivities, hourlyEnv);
-  const altSavedUg = +Math.max(0, baselineSummary.metrics.totalInhaledUg - altSummary.metrics.totalInhaledUg).toFixed(1);
-  const altSavedPct =
-    baselineSummary.metrics.totalInhaledUg > 0
-      ? Math.round((altSavedUg / baselineSummary.metrics.totalInhaledUg) * 100)
-      : 0;
-
-  const hourlySeries: HourlyExposureSlot[] = hourlyEnv.map((env, h) => ({
-    hour: h,
-    label: formatHourShort(h),
-    ambientPm25: env.pm25,
-    cpcbAqi: env.cpcbAqi,
-    provenance: env.provenance,
-    baselineInhaledUg: baselineSummary.perHourTotals[h] ?? 0,
-    optimizedInhaledUg: optimizedSummary.perHourTotals[h] ?? 0,
-    baselineActivityTitle: baselineSummary.perHourTitle[h] ?? 'Unscheduled',
-    optimizedActivityTitle: optimizedSummary.perHourTitle[h] ?? 'Unscheduled',
-  }));
-
   const meanAmbientPm25 =
     hourlyEnv.reduce((sum, p) => sum + p.pm25, 0) / Math.max(1, hourlyEnv.length);
   const isCleanLowPollutionDay =
@@ -1026,33 +834,27 @@ export function optimizeDayRoutine(
     hasValidData: true,
     dataQualityLabel: profileResult.provenanceLabel,
     dataLimitationNote: telemetry.metadata.isSimulated
-      ? 'Using Calibrated Offline Diurnal Baseline (simulated regional curve, not live physical sensors).'
-      : 'Derived from Open-Meteo / CAMS Global 0.4° (~45 km) atmospheric model (interpolated to hourly), not local ground-station sensors.',
+      ? "Using Calibrated Offline Diurnal Baseline (simulated regional curve, not live physical sensors)."
+      : "Derived from Open-Meteo / CAMS Global 0.4° (~45 km) atmospheric model (interpolated to hourly), not local ground-station sensors.",
     noMeaningfulImprovement,
     zeroImprovementReason: isCleanLowPollutionDay
       ? `Ambient PM2.5 averages ${meanAmbientPm25.toFixed(1)} µg/m³ (meeting the ≤15 µg/m³ WHO 24h benchmark). The ${exposureSavedUg} µg/day absolute reduction is an engineering heuristic treated as practically negligible despite relative percentage shifts.`
       : noMeaningfulImprovement
-      ? 'Ambient PM2.5 is already low or fixed constraints prevent a >1 µg reduction today.'
+      ? "Ambient PM2.5 is already low or fixed constraints prevent a >1 µg reduction today."
       : null,
     cleanAirWindow,
     baseline: baselineSummary.metrics,
     optimized: optimizedSummary.metrics,
-    alternativePlan: {
-      label: 'Original Schedule + N95 Barrier',
-      description: 'Keep all original times & transit modes, wearing a fitted N95 respirator during outdoor/commute blocks.',
-      totalInhaledUg: altSummary.metrics.totalInhaledUg,
-      exposureSavedUg: altSavedUg,
-      exposureSavedPercent: altSavedPct,
-    },
+    alternativePlan: buildAlternativeN95Plan(inputActivities, hourlyEnv, baselineSummary.metrics.totalInhaledUg),
     exposureSavedUg,
     exposureSavedPercent,
     carbonSavedKg,
-    hourlySeries,
+    hourlySeries: buildHourlyExposureSeries(hourlyEnv, baselineSummary, optimizedSummary),
     decisions,
     assumptions: [
-      `Profile: ${profile.replace(/_/g, ' ')} (EPA minute ventilation 6–55 L/min by activity)`,
-      'Indoor closed-envelope infiltration α = 0.45; HEPA purifier active ≈ 78% steady-state PM2.5 reduction',
-      'WindowSafe™ safety ceiling: natural ventilation blocked when PM2.5 > 60 µg/m³ or O3 > 100 µg/m³',
+      `Profile: ${profile.replace(/_/g, " ")} (EPA minute ventilation 6–55 L/min by activity)`,
+      "Indoor closed-envelope infiltration α = 0.45; HEPA purifier active ≈ 78% steady-state PM2.5 reduction",
+      "WindowSafe™ safety ceiling: natural ventilation blocked when PM2.5 > 60 µg/m³ or O3 > 100 µg/m³",
     ],
     validationError: null,
   };

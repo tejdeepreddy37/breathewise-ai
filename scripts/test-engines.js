@@ -43,12 +43,16 @@ async function runRealModuleTests() {
       `export * from ${JSON.stringify(path.join(rootDir, 'src/engines/robustness.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/engines/decisionFlip.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/engines/observationAnchor.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'src/engines/dayTwinInsights.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/services/openMeteo.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/services/telemetryService.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/services/gemini.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'src/services/advisorFallback.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'src/utils/storage.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/cities.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/indiaLocations.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/data/staticFallback.ts'))};`,
+      `export * from ${JSON.stringify(path.join(rootDir, 'src/data/commuteCorridors.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'src/services/operationRouter.ts'))};`,
       `export * from ${JSON.stringify(path.join(rootDir, 'proxy/clinicalGuard.js'))};`,
     ].join('\n')
@@ -1889,6 +1893,257 @@ async function runRealModuleTests() {
         !globeSrc.includes('const [zoomLevel') &&
         !globeSrc.includes('const activeCity ='),
       'InteractiveGlobe eliminated unused texture generator and dead state variables'
+    );
+
+    // --- 47. Attempt 3 Architectural Refactor Regression Suite ---
+    console.log('\n--- 47. Testing Decomposed Day Twin, Operation Router Intents, Advisor Fallback & Storage ---');
+
+    // 47.1 Operation Router declarative intent classification
+    const compoundIntents = mod.classifyOperationIntents('Compare my 12 km commute and calculate my inhaled dose during a run');
+    assert(
+      compoundIntents.commute === true && compoundIntents.exposure === true && compoundIntents.indoor === false,
+      'classifyOperationIntents accurately detects compound commute + exposure intents'
+    );
+
+    const unsupportedIntents = mod.classifyOperationIntents('What is the capital of France?');
+    assert(
+      !unsupportedIntents.commute &&
+        !unsupportedIntents.window &&
+        !unsupportedIntents.exposure &&
+        !unsupportedIntents.indoor &&
+        !unsupportedIntents.dayTwin &&
+        !unsupportedIntents.robustness,
+      'classifyOperationIntents returns all false for unsupported out-of-domain queries'
+    );
+
+    // 47.2 Day Twin decomposed optimizer edge cases
+    const emptyScheduleResult = mod.optimizeDayRoutine([], testTelemetry, 'normal_adult');
+    assert(
+      emptyScheduleResult.hasValidData === false && emptyScheduleResult.dataQualityLabel === 'Invalid Schedule',
+      'Decomposed optimizeDayRoutine rejects empty schedule cleanly'
+    );
+
+    const lockedActivities = mod.DAY_TWIN_PRESETS[0].activities.map((a) => ({
+      ...a,
+      movable: false,
+      purifierOn: true,
+    }));
+    const lockedOpt = mod.optimizeDayRoutine(lockedActivities, testTelemetry, 'normal_adult');
+    assert(
+      lockedOpt.hasValidData === true && lockedOpt.exposureSavedUg === 0,
+      'Decomposed optimizeDayRoutine yields zero savings when all activities are locked and purifiers active'
+    );
+
+    // 47.3 Day Twin contextual insight pure module
+    const optSample = mod.optimizeDayRoutine(mod.DAY_TWIN_PRESETS[0].activities, testTelemetry, 'normal_adult');
+    const robSample = mod.evaluateDayTwinRobustness(optSample.baseline.activities, optSample.optimized.activities, testTelemetry);
+    const flipSample = mod.analyzeDecisionFlipSensitivity(mod.DAY_TWIN_PRESETS[0].activities, testTelemetry, 'normal_adult');
+
+    const nullInsight = mod.buildDayTwinContextualInsight({
+      selectedQuestionIdx: null,
+      result: optSample,
+      originalResult: optSample,
+      robustness: robSample,
+      decisionFlip: flipSample,
+      activeAnchor: null,
+      lastRejectedObs: null,
+      activities: mod.DAY_TWIN_PRESETS[0].activities,
+      city: testTelemetry.city,
+      modeledAt6Am: 50,
+      planChangedAfterObs: false,
+    });
+    assert(nullInsight === null, 'buildDayTwinContextualInsight returns null when no question is selected');
+
+    const robInsight = mod.buildDayTwinContextualInsight({
+      selectedQuestionIdx: 1,
+      result: optSample,
+      originalResult: optSample,
+      robustness: robSample,
+      decisionFlip: flipSample,
+      activeAnchor: null,
+      lastRejectedObs: null,
+      activities: mod.DAY_TWIN_PRESETS[0].activities,
+      city: testTelemetry.city,
+      modeledAt6Am: 50,
+      planChangedAfterObs: false,
+    });
+    assert(
+      robInsight !== null &&
+        robInsight.title.includes('Robustness') &&
+        robInsight.metrics.some((m) => m.label === 'Classification'),
+      'buildDayTwinContextualInsight produces structured robustness explanation and metrics'
+    );
+
+    // 47.4 Safe storage utility resilience (round-trip, malformed JSON, missing key, unavailable)
+    const origLocalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    try {
+      const store = new Map();
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        writable: true,
+        value: {
+          getItem: (k) => (store.has(k) ? store.get(k) : null),
+          setItem: (k, v) => { store.set(k, String(v)); },
+          removeItem: (k) => { store.delete(k); },
+        },
+      });
+
+      const nestedSample = {
+        vulnerabilityProfile: 'senior_respiratory',
+        thresholds: { pm25: 60, o3: 100 },
+        tags: ['hepa', 'n95'],
+      };
+      mod.writeStorageJson('test_prefs', nestedSample);
+      const roundTripped = mod.readStorageJson('test_prefs');
+      assert(
+        roundTripped !== null &&
+          roundTripped.vulnerabilityProfile === 'senior_respiratory' &&
+          roundTripped.thresholds?.pm25 === 60 &&
+          roundTripped.tags?.length === 2,
+        'storage.ts writeStorageJson/readStorageJson round-trips nested objects cleanly'
+      );
+
+      globalThis.localStorage.setItem('corrupt_key', '{bad');
+      assert(
+        mod.readStorageJson('corrupt_key') === null,
+        'storage.ts readStorageJson recovers from malformed JSON by returning null'
+      );
+
+      assert(
+        mod.readStorageJson('missing_key') === null && mod.readStorageString('missing_key') === null,
+        'storage.ts returns documented null fallbacks for missing keys'
+      );
+
+      // Simulate unavailable storage (throws on access)
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get() {
+          throw new Error('SecurityError: storage disabled');
+        },
+      });
+      mod.writeStorageJson('blocked_key', { a: 1 });
+      assert(
+        mod.readStorageJson('blocked_key') === null &&
+          mod.readStorageString('blocked_key') === null &&
+          mod.readSessionString('missing_key') === '',
+        'storage.ts safely handles unavailable/throwing browser storage without throwing'
+      );
+    } finally {
+      if (origLocalStorageDescriptor) {
+        Object.defineProperty(globalThis, 'localStorage', origLocalStorageDescriptor);
+      } else {
+        delete globalThis.localStorage;
+      }
+    }
+
+    // 47.5 Deterministic advisor fallback non-finite PM2.5 sanitization
+    const nanTelemetry = {
+      ...testTelemetry,
+      current: { ...testTelemetry.current, pm25: NaN },
+    };
+    const nanFallbackText = mod.buildDeterministicAdvisorFallback({
+      qLower: 'should i go for a run outside?',
+      telemetry: nanTelemetry,
+      window: testWindow,
+      profile: 'normal_adult',
+      provenanceLabel: 'Test Baseline',
+      operationMatch: { hasOperation: false, evidences: [], narrative: '' },
+    });
+    assert(
+      typeof nanFallbackText === 'string' &&
+        nanFallbackText.length > 20 &&
+        !nanFallbackText.includes('NaN'),
+      'buildDeterministicAdvisorFallback sanitizes pm25=NaN without leaking NaN into guidance'
+    );
+
+    const infTelemetry = {
+      ...testTelemetry,
+      current: { ...testTelemetry.current, pm25: Infinity },
+    };
+    const infFallbackText = mod.buildDeterministicAdvisorFallback({
+      qLower: 'should i open my windows?',
+      telemetry: infTelemetry,
+      window: testWindow,
+      profile: 'normal_adult',
+      provenanceLabel: 'Test Baseline',
+      operationMatch: { hasOperation: false, evidences: [], narrative: '' },
+    });
+    assert(
+      typeof infFallbackText === 'string' &&
+        infFallbackText.length > 20 &&
+        !infFallbackText.includes('Infinity') &&
+        !infFallbackText.includes('NaN'),
+      'buildDeterministicAdvisorFallback sanitizes pm25=Infinity without leaking Infinity into guidance'
+    );
+
+    // --- 48. Root-Cause Elimination Regression Suite (WindowSafe Contiguity, Unified Indoor Model, Corridors) ---
+    console.log('\n--- 48. Testing WindowSafe Ordering/Contiguity, Unified Indoor Model & Commute Corridors ---');
+
+    // 48.1 WindowSafe sorts unsorted hours, deduplicates, and prefers contiguous blocks over gaps
+    const unsortedGappedHourly = [
+      { hour: 15, timeLabel: '15:00', pm25: 55, pm10: 80, o3: 35 },
+      { hour: 6, timeLabel: '6:00', pm25: 10, pm10: 20, o3: 20 }, // isolated clean hour (gap before 13)
+      { hour: 13, timeLabel: '13:00', pm25: 55, pm10: 80, o3: 35 },
+      { hour: 14, timeLabel: '14:00', pm25: 55, pm10: 80, o3: 35 },
+      { hour: 14, timeLabel: '14:00', pm25: 55, pm10: 80, o3: 35 }, // duplicate hour 14
+    ];
+    const winContig = mod.calculateCleanAirWindow(unsortedGappedHourly);
+    assert(
+      winContig.startHour === 13 && winContig.endHour === 15 && winContig.durationHours === 2,
+      `WindowSafe sorts unsorted hours and selects contiguous 13-15 window over gapped pair (got ${winContig.startHour}-${winContig.endHour})`
+    );
+
+    // 48.2 Unified Indoor Air Model (simulateIndoorAirQuality)
+    const indoorSim = mod.simulateIndoorAirQuality({
+      ambientPm25: 200,
+      ambientPm10: 300,
+      roomAreaM2: 20,
+      ceilingHeightM: 2.8,
+      ventilationAch: 0.5,
+      usingPurifier: true,
+      purifierCadr: 300,
+      indoorSource: 'cooking_frying',
+    });
+    const indoorNoPurifier = mod.simulateIndoorAirQuality({
+      ambientPm25: 200,
+      ambientPm10: 300,
+      roomAreaM2: 20,
+      ceilingHeightM: 2.8,
+      ventilationAch: 0.5,
+      usingPurifier: false,
+      purifierCadr: 300,
+      indoorSource: 'cooking_frying',
+    });
+    assert(
+      indoorSim.modeledIndoorPm25 !== null &&
+        indoorNoPurifier.modeledIndoorPm25 !== null &&
+        indoorSim.modeledIndoorPm25 < indoorNoPurifier.modeledIndoorPm25 &&
+        indoorSim.indoorAqi !== null &&
+        indoorSim.purifierAch > 0,
+      `simulateIndoorAirQuality models HEPA reduction consistently (${indoorNoPurifier.modeledIndoorPm25} -> ${indoorSim.modeledIndoorPm25} µg/m³)`
+    );
+
+    const indoorUnavailable = mod.simulateIndoorAirQuality({
+      ambientPm25: null,
+      ambientPm10: null,
+      roomAreaM2: 20,
+      ceilingHeightM: 2.8,
+      ventilationAch: 0.5,
+      usingPurifier: true,
+      purifierCadr: 300,
+      indoorSource: 'none',
+    });
+    assert(
+      indoorUnavailable.modeledIndoorPm25 === null && indoorUnavailable.indoorAqi === null,
+      'simulateIndoorAirQuality preserves honest null state when ambient telemetry is unavailable'
+    );
+
+    // 48.3 Commute Corridors domain module
+    const delhiCorridors = mod.getCorridorsForCity('Delhi — Anand Vihar');
+    const dist = mod.getCorridorDistanceKm(delhiCorridors.origins[0], delhiCorridors.destinations[1], 'Delhi');
+    assert(
+      delhiCorridors.origins.includes('Dwarka') && dist === 5.4,
+      `commuteCorridors.ts resolves Delhi corridors and deterministic distance (got ${dist} km)`
     );
   } finally {
     globalThis.fetch = origFetch;

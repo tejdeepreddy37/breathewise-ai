@@ -12,6 +12,7 @@
  */
 
 import { IndoorVentilationRecommendation, CleanAirWindow, IndoorSourceType } from '../types/engines';
+import { calculateCpcbAqi, CpcbAqiCategory } from './cpcbAqi';
 
 export const VENTILATION_THRESHOLDS = {
   CLEAN_OUTDOOR_PM25_MAX: 30, // µg/m³ - Safe for continuous cross-ventilation (WHO/CPCB Satisfactory)
@@ -20,6 +21,105 @@ export const VENTILATION_THRESHOLDS = {
   ASSUMED_CEILING_HEIGHT_M: 2.8, // meters
   CLOSED_ENVELOPE_INFILTRATION_ALPHA: 0.45, // concrete building infiltration factor
 };
+
+export function getIndoorSourceBonusPm25(indoorSource: IndoorSourceType): number {
+  if (indoorSource === 'cooking_frying') return 85;
+  if (indoorSource === 'incense_smoke') return 110;
+  return 0;
+}
+
+export interface IndoorAirSimulationInput {
+  ambientPm25: number | null;
+  ambientPm10: number | null;
+  roomAreaM2: number;
+  ceilingHeightM: number;
+  ventilationAch: number;
+  usingPurifier: boolean;
+  purifierCadr: number;
+  indoorSource: IndoorSourceType;
+}
+
+export interface IndoorAirSimulationResult {
+  roomVolumeM3: number;
+  purifierAch: number;
+  modeledIndoorPm25: number | null;
+  modeledIndoorPm10: number | null;
+  indoorAqi: number | null;
+  indoorAqiCategory: CpcbAqiCategory;
+  ventDeltaPct: number;
+  purifierDeltaPct: number;
+  ventilationExplanation: string;
+}
+
+/**
+ * Single-zone steady-state indoor mass-balance simulation shared across UI and diagnostics.
+ */
+export function simulateIndoorAirQuality(input: IndoorAirSimulationInput): IndoorAirSimulationResult {
+  const safeArea = Number.isFinite(input.roomAreaM2) ? Math.max(5, Math.min(200, input.roomAreaM2)) : 20;
+  const safeHeight = Number.isFinite(input.ceilingHeightM) ? Math.max(2, Math.min(6, input.ceilingHeightM)) : VENTILATION_THRESHOLDS.ASSUMED_CEILING_HEIGHT_M;
+  const safeAch = Number.isFinite(input.ventilationAch) ? Math.max(0.1, Math.min(10, input.ventilationAch)) : 0.5;
+  const safeCadr = Number.isFinite(input.purifierCadr) ? Math.max(0, Math.min(1200, input.purifierCadr)) : 300;
+  const safeOutdoor =
+    typeof input.ambientPm25 === 'number' && Number.isFinite(input.ambientPm25)
+      ? Math.max(0, input.ambientPm25)
+      : null;
+  const safeOutdoorPm10 =
+    typeof input.ambientPm10 === 'number' && Number.isFinite(input.ambientPm10)
+      ? Math.max(0, input.ambientPm10)
+      : null;
+
+  const outdoorBase = safeOutdoor ?? 0;
+  const roomVolumeM3 = +(safeArea * safeHeight).toFixed(1);
+  const infiltrationAlpha =
+    safeAch <= 0.5 ? VENTILATION_THRESHOLDS.CLOSED_ENVELOPE_INFILTRATION_ALPHA : safeAch <= 1.5 ? 0.65 : 0.85;
+  const sourceBonus = getIndoorSourceBonusPm25(input.indoorSource);
+  const activeDilution = 1 / (1 + Math.max(0, safeAch - 0.5) * 0.45);
+  const vent3Dilution = 1 / (1 + (3.0 - 0.5) * 0.45);
+
+  const rawIndoorBeforePurifier = outdoorBase * infiltrationAlpha + sourceBonus * activeDilution;
+  const purifierAch = input.usingPurifier ? safeCadr / Math.max(10, roomVolumeM3) : 0;
+  const effectiveReductionRatio = purifierAch > 0 ? purifierAch / (purifierAch + safeAch + 0.5) : 0;
+
+  const modeledIndoorPm25 =
+    safeOutdoor != null ? Math.max(2, Math.round(rawIndoorBeforePurifier * (1 - effectiveReductionRatio))) : null;
+  const modeledIndoorPm10 =
+    safeOutdoorPm10 != null
+      ? Math.max(
+          4,
+          Math.round((safeOutdoorPm10 * infiltrationAlpha + sourceBonus * 1.2 * activeDilution) * (1 - effectiveReductionRatio * 0.85))
+        )
+      : null;
+
+  const indoorAqiResult = modeledIndoorPm25 != null ? calculateCpcbAqi({ pm25: modeledIndoorPm25 }) : null;
+
+  const baselineSealedPm25 = outdoorBase * VENTILATION_THRESHOLDS.CLOSED_ENVELOPE_INFILTRATION_ALPHA + sourceBonus;
+  const vent3Pm25 = outdoorBase * 0.85 + sourceBonus * vent3Dilution;
+  const ventDeltaPct =
+    baselineSealedPm25 > 0 ? Math.round(((vent3Pm25 - baselineSealedPm25) / baselineSealedPm25) * 100) : 0;
+  const cadrAchForDelta = safeCadr / Math.max(10, roomVolumeM3);
+  const purifierDeltaPct = -Math.round((cadrAchForDelta / (cadrAchForDelta + safeAch + 0.5)) * 100);
+
+  const ventilationExplanation =
+    safeOutdoor == null
+      ? ''
+      : ventDeltaPct > 0
+      ? safeOutdoor <= 30
+        ? ` Opening windows admits outdoor air (+${ventDeltaPct}% vs sealed), yet indoor PM2.5 stays Clean (~${Math.round(vent3Pm25)} µg/m³) while flushing CO₂.`
+        : ` Opening windows raises indoor PM2.5 (+${ventDeltaPct}% vs sealed) by admitting outdoor pollution.`
+      : ` Opening windows dilutes indoor ${input.indoorSource !== 'none' ? 'source emissions' : 'air'} (${ventDeltaPct}% vs sealed).`;
+
+  return {
+    roomVolumeM3,
+    purifierAch,
+    modeledIndoorPm25,
+    modeledIndoorPm10,
+    indoorAqi: indoorAqiResult?.aqi ?? null,
+    indoorAqiCategory: indoorAqiResult?.category ?? 'Good',
+    ventDeltaPct,
+    purifierDeltaPct,
+    ventilationExplanation,
+  };
+}
 
 export function getIndianStandardTimeHour(): number {
   try {
@@ -53,16 +153,15 @@ export function calculateIndoorRecommendations(
     ? safeHour >= cleanAirWindow.startHour && safeHour <= cleanAirWindow.endHour
     : safeHour >= cleanAirWindow.startHour || safeHour <= cleanAirWindow.endHour;
 
-  // Estimated indoor baseline with closed windows (alpha = 0.45)
-  let baselineIndoor = Math.round(safePm * VENTILATION_THRESHOLDS.CLOSED_ENVELOPE_INFILTRATION_ALPHA);
+  // Estimated indoor baseline with closed windows (alpha = 0.45) + source contribution
+  const baselineIndoor =
+    Math.round(safePm * VENTILATION_THRESHOLDS.CLOSED_ENVELOPE_INFILTRATION_ALPHA) +
+    getIndoorSourceBonusPm25(indoorSource);
 
-  // Indoor source direct particulate contribution
   let indoorSourceDirective: string | undefined = undefined;
   if (indoorSource === 'cooking_frying') {
-    baselineIndoor += 85; // Cooking oil aerosols add heavy indoor particulate burden
     indoorSourceDirective = 'Active Kitchen Cooking: Frying & searing generate intense aerosolized ultrafine oils (150–350 µg/m³). Keep interior kitchen doors closed to isolate bedrooms. Run dedicated range hood exhaust on MAXIMUM. Do NOT ventilate through the main living room.';
   } else if (indoorSource === 'incense_smoke') {
-    baselineIndoor += 110;
     indoorSourceDirective = 'Combustion Emissions: Burning incense, mosquito coils, or unvented heaters produces hazardous VOCs and ultrafine carbon soot. Extinguish active combustion immediately; run HEPA purifier with activated carbon stage.';
   } else if (indoorSource === 'high_co2_stuffy') {
     indoorSourceDirective = 'Stuffy Room / High CO2 Context: When closed rooms exceed 1,000–1,200 ppm CO2, cognitive fatigue and headaches occur. If outdoor PM2.5 is elevated, conduct a brief 5-minute restricted pulse flush, then immediately seal windows and run HEPA purifier on Turbo to scrub incoming dust.';

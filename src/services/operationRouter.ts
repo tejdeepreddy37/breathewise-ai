@@ -325,6 +325,47 @@ function runRobustnessOperation(telemetry: EnvironmentalTelemetry, profile: Vuln
   };
 }
 
+export interface OperationIntentFlags {
+  commute: boolean;
+  window: boolean;
+  exposure: boolean;
+  indoor: boolean;
+  dayTwin: boolean;
+  robustness: boolean;
+}
+
+const COMMUTE_KEYWORDS = ['commute', 'metro', 'two wheeler', 'two-wheeler', 'cab', 'transit'] as const;
+const WINDOW_DIRECT_KEYWORDS = ['safest time', 'best time', 'which time', 'when to run', 'when should i go', 'exercise time', 'cleanest air'] as const;
+const WINDOW_CONTEXT_KEYWORDS = ['outdoor', 'clean air', 'safest', 'best', 'time', 'go outside'] as const;
+const EXPOSURE_DIRECT_KEYWORDS = ['inhaled dose', 'particulate dose', 'exposure dose', 'inhaled mass', 'microgram', 'calculate my dose', 'how much pm2.5 do i inhale', 'dose calculation'] as const;
+const EXPOSURE_ACTION_KEYWORDS = ['run', 'walk', 'mask', 'commute'] as const;
+const INDOOR_KEYWORDS = ['indoor', 'purifier', 'ventilate', 'cooking', 'incense', 'open window', 'open my windows', 'open windows', 'hepa'] as const;
+const DAY_TWIN_KEYWORDS = ['day twin', 'optimize my day', 'optimize my daily schedule', 'routine', 'plan my day', 'whole day'] as const;
+const ROBUSTNESS_KEYWORDS = ['robust', 'fragile', 'sensitivity', 'stress test', 'perturbation', 'what makes the air day twin', 'what makes this plan robust', 'what could change', 'boundary', 'crossover'] as const;
+
+function hasAnyKeyword(text: string, keywords: readonly string[]): boolean {
+  return keywords.some((kw) => text.includes(kw));
+}
+
+export function classifyOperationIntents(question: string): OperationIntentFlags {
+  const q = (question || '').toLowerCase();
+  return {
+    commute:
+      hasAnyKeyword(q, COMMUTE_KEYWORDS) ||
+      (q.includes('bike') && hasAnyKeyword(q, ['work', 'travel', 'vs'])),
+    window:
+      hasAnyKeyword(q, WINDOW_DIRECT_KEYWORDS) ||
+      (q.includes('window') && hasAnyKeyword(q, WINDOW_CONTEXT_KEYWORDS)),
+    exposure:
+      hasAnyKeyword(q, EXPOSURE_DIRECT_KEYWORDS) ||
+      (q.includes('dose') && hasAnyKeyword(q, EXPOSURE_ACTION_KEYWORDS)) ||
+      (q.includes('inhale') && hasAnyKeyword(q, ['run', 'walk', 'mask', 'n95'])),
+    indoor: hasAnyKeyword(q, INDOOR_KEYWORDS),
+    dayTwin: hasAnyKeyword(q, DAY_TWIN_KEYWORDS),
+    robustness: hasAnyKeyword(q, ROBUSTNESS_KEYWORDS),
+  };
+}
+
 /**
  * Main dispatcher: supports single or multi-intent questions with exact parameter binding.
  */
@@ -337,95 +378,28 @@ export function detectAndExecuteOperation(
 ): OrchestrationResult {
   const q = (question || '').toLowerCase();
   const pm = typeof telemetry.current.pm25 === 'number' && Number.isFinite(telemetry.current.pm25) ? telemetry.current.pm25 : 0;
+  const intents = classifyOperationIntents(q);
 
   const ops: Array<{ evidence: OperationEvidence; narrative: string }> = [];
 
-  // Match 1: Commute
-  const matchesCommute =
-    q.includes('commute') ||
-    q.includes('metro') ||
-    q.includes('two wheeler') ||
-    q.includes('two-wheeler') ||
-    q.includes('cab') ||
-    q.includes('transit') ||
-    (q.includes('bike') && (q.includes('work') || q.includes('travel') || q.includes('vs')));
-  if (matchesCommute) {
+  if (intents.commute) {
     ops.push(runCommuteOperation(q, pm, telemetry.city));
   }
-
-  // Match 2: Outdoor Window / Timing
-  const matchesWindow =
-    (q.includes('window') && (q.includes('outdoor') || q.includes('clean air') || q.includes('safest') || q.includes('best') || q.includes('time') || q.includes('go outside'))) ||
-    q.includes('safest time') ||
-    q.includes('best time') ||
-    q.includes('which time') ||
-    q.includes('when to run') ||
-    q.includes('when should i go') ||
-    q.includes('exercise time') ||
-    q.includes('cleanest air');
-  if (matchesWindow) {
+  if (intents.window) {
     ops.push(runCleanAirWindowOperation(telemetry, pm));
   }
-
-  // Match 3: Inhaled Dose / Exposure (only if not already satisfied by commute/window alone, or explicitly asked)
-  const matchesExposure =
-    q.includes('inhaled dose') ||
-    q.includes('particulate dose') ||
-    q.includes('exposure dose') ||
-    q.includes('inhaled mass') ||
-    q.includes('microgram') ||
-    q.includes('calculate my dose') ||
-    q.includes('how much pm2.5 do i inhale') ||
-    q.includes('dose calculation') ||
-    (q.includes('dose') && (q.includes('run') || q.includes('walk') || q.includes('mask') || q.includes('commute'))) ||
-    (q.includes('inhale') && (q.includes('run') || q.includes('walk') || q.includes('mask') || q.includes('n95')));
-  if (matchesExposure) {
+  if (intents.exposure) {
     ops.push(runExposureOperation(q, pm, telemetry.city));
   }
-
-  // Match 4: Indoor Air / Ventilation
-  const matchesIndoor =
-    q.includes('indoor') ||
-    q.includes('purifier') ||
-    q.includes('ventilate') ||
-    q.includes('cooking') ||
-    q.includes('incense') ||
-    q.includes('open window') ||
-    q.includes('open my windows') ||
-    q.includes('open windows') ||
-    q.includes('hepa');
-  if (matchesIndoor) {
+  if (intents.indoor) {
     ops.push(runIndoorOperation(pm, window, telemetry));
   }
-
-  // Match 5: Day Twin Routine
-  const matchesDayTwin =
-    q.includes('day twin') ||
-    q.includes('optimize my day') ||
-    q.includes('optimize my daily schedule') ||
-    q.includes('routine') ||
-    q.includes('plan my day') ||
-    q.includes('whole day');
-  if (matchesDayTwin) {
+  if (intents.dayTwin) {
     ops.push(runDayTwinOperation(telemetry, profile));
   }
-
-  // Match 6: Robustness & Sensitivity
-  const matchesRobustness =
-    q.includes('robust') ||
-    q.includes('fragile') ||
-    q.includes('sensitivity') ||
-    q.includes('stress test') ||
-    q.includes('perturbation') ||
-    q.includes('what makes the air day twin') ||
-    q.includes('what makes this plan robust') ||
-    q.includes('what could change') ||
-    q.includes('boundary') ||
-    q.includes('crossover');
-  if (matchesRobustness) {
+  if (intents.robustness) {
     // If robustness was asked, prioritize it as the primary operation even if 'schedule' or 'day twin' was mentioned
-    const robOp = runRobustnessOperation(telemetry, profile);
-    ops.unshift(robOp);
+    ops.unshift(runRobustnessOperation(telemetry, profile));
   }
 
   if (ops.length === 0) {

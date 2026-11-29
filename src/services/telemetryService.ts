@@ -14,6 +14,12 @@ import { INDIAN_CITIES_PRESETS } from '../data/cities';
 import { INDIA_LOCATIONS, IndiaLocation } from '../data/indiaLocations';
 import { FALLBACK_TELEMETRY } from '../data/staticFallback';
 import { fetchOpenMeteoTelemetry } from './openMeteo';
+import { readStorageJson, removeStorageKey, writeStorageJson } from '../utils/storage';
+
+interface CachedTelemetryEnvelope {
+  timestamp?: unknown;
+  data?: EnvironmentalTelemetry;
+}
 
 const CACHE_PREFIX = 'breathewise_telemetry_';
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes cache
@@ -52,41 +58,33 @@ export async function getCityTelemetry(
 
   // 1. Check local browser cache with strict schema, location-match, and TTL validation
   const cacheKey = `${CACHE_PREFIX}${location.id}`;
-  try {
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      const ageMs = Date.now() - parsed?.timestamp;
-      const isValidCache =
-        parsed &&
-        typeof parsed.timestamp === 'number' &&
-        Number.isFinite(parsed.timestamp) &&
-        ageMs >= 0 &&
-        ageMs < CACHE_TTL_MS &&
-        parsed.data &&
-        parsed.data.city === location.name &&
-        typeof parsed.data.current?.pm25 === 'number' &&
-        Number.isFinite(parsed.data.current.pm25) &&
-        Array.isArray(parsed.data.hourly) &&
-        parsed.data.hourly.length > 0;
+  const parsed = readStorageJson<CachedTelemetryEnvelope>(cacheKey);
+  if (parsed) {
+    const ageMs = typeof parsed.timestamp === 'number' ? Date.now() - parsed.timestamp : NaN;
+    const isValidCache =
+      typeof parsed.timestamp === 'number' &&
+      Number.isFinite(parsed.timestamp) &&
+      ageMs >= 0 &&
+      ageMs < CACHE_TTL_MS &&
+      parsed.data &&
+      parsed.data.city === location.name &&
+      typeof parsed.data.current?.pm25 === 'number' &&
+      Number.isFinite(parsed.data.current.pm25) &&
+      Array.isArray(parsed.data.hourly) &&
+      parsed.data.hourly.length > 0;
 
-      if (isValidCache) {
-        const cachedData = parsed.data as EnvironmentalTelemetry;
-        const minsAgo = Math.max(1, Math.round(ageMs / 60000));
-        return {
-          ...cachedData,
-          metadata: {
-            ...cachedData.metadata,
-            isLive: false,
-            fetchTimestamp: `Cached CAMS (${minsAgo}m ago)`,
-          },
-        };
-      } else {
-        localStorage.removeItem(cacheKey);
-      }
+    if (isValidCache && parsed.data) {
+      const minsAgo = Math.max(1, Math.round(ageMs / 60000));
+      return {
+        ...parsed.data,
+        metadata: {
+          ...parsed.data.metadata,
+          isLive: false,
+          fetchTimestamp: `Cached CAMS (${minsAgo}m ago)`,
+        },
+      };
     }
-  } catch {
-    // LocalStorage inaccessible or corrupt JSON
+    removeStorageKey(cacheKey);
   }
 
   // 2. Attempt live Open-Meteo CAMS atmospheric fetch by exact coordinates
@@ -98,12 +96,7 @@ export async function getCityTelemetry(
       location.state
     );
 
-    try {
-      localStorage.setItem(
-        cacheKey,
-        JSON.stringify({ timestamp: Date.now(), data: liveData })
-      );
-    } catch {}
+    writeStorageJson(cacheKey, { timestamp: Date.now(), data: liveData });
 
     return liveData;
   } catch (err) {

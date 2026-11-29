@@ -12,14 +12,19 @@ import { CleanAirWindow } from '../types/engines';
 import { calculateCpcbAqi } from './cpcbAqi';
 
 export function calculateCleanAirWindow(hourly: HourlyDataPoint[]): CleanAirWindow {
-  // Sanitize and validate hourly array (reject non-finite hours and clamp non-finite pollutant readings)
-  const validPoints = (hourly || [])
-    .filter((p) => p != null && typeof p.hour === 'number' && Number.isFinite(p.hour))
-    .map((p) => ({
+  // Sanitize, normalize to integer hour [0..23], deduplicate, and sort ascending
+  const byHour = new Map<number, HourlyDataPoint>();
+  for (const p of hourly || []) {
+    if (p == null || typeof p.hour !== 'number' || !Number.isFinite(p.hour)) continue;
+    const normHour = ((Math.floor(p.hour) % 24) + 24) % 24;
+    byHour.set(normHour, {
       ...p,
+      hour: normHour,
       pm25: typeof p.pm25 === 'number' && Number.isFinite(p.pm25) ? Math.max(0, p.pm25) : 0,
       o3: typeof p.o3 === 'number' && Number.isFinite(p.o3) ? Math.max(0, p.o3) : 0,
-    }));
+    });
+  }
+  const validPoints = Array.from(byHour.values()).sort((a, b) => a.hour - b.hour);
 
   if (validPoints.length < 2) {
     return {
@@ -44,42 +49,63 @@ export function calculateCleanAirWindow(hourly: HourlyDataPoint[]): CleanAirWind
     if (pt.pm25 > peakPm25) peakPm25 = pt.pm25;
   }
 
-  // Scan the 24-hour period for the lowest continuous 2 to 3-hour exposure window
-  let bestStart = 13;
-  let bestEnd = 15;
-  let lowestCompositeRisk = Infinity;
-  let lowestAvg = Infinity;
-  let bestOzoneAvg = 0;
+  const isContiguousSlice = (pts: HourlyDataPoint[]): boolean => {
+    for (let k = 1; k < pts.length; k++) {
+      if (pts[k].hour !== pts[k - 1].hour + 1) return false;
+    }
+    return true;
+  };
 
-  for (let s = 0; s <= validPoints.length - 2; s++) {
-    for (let e = s + 1; e <= Math.min(validPoints.length - 1, s + 2); e++) {
-      const windowPoints = validPoints.slice(s, e + 1);
-      if (windowPoints.length >= 2) {
+  // Scan for the lowest continuous 2 to 3-hour exposure window; fall back to any pair only if no contiguous hours exist
+  const evaluateCandidateSlices = (requireContiguous: boolean) => {
+    let found = false;
+    let cStart = 13;
+    let cEnd = 15;
+    let cLowestComposite = Infinity;
+    let cLowestAvg = Infinity;
+    let cBestOzone = 0;
+
+    for (let s = 0; s <= validPoints.length - 2; s++) {
+      for (let e = s + 1; e <= Math.min(validPoints.length - 1, s + 2); e++) {
+        const windowPoints = validPoints.slice(s, e + 1);
+        if (windowPoints.length < 2) continue;
+        if (requireContiguous && !isContiguousSlice(windowPoints)) continue;
+
         const sumPm = windowPoints.reduce((acc, p) => acc + p.pm25, 0);
         const avgPm = sumPm / windowPoints.length;
         const sumO3 = windowPoints.reduce((acc, p) => acc + (p.o3 || 0), 0);
         const avgO3 = Math.round(sumO3 / windowPoints.length);
 
-        // Evaluate composite CPCB air quality index across PM2.5 and photochemical Ozone
         const windowAqiResult = calculateCpcbAqi({ pm25: Math.round(avgPm), o3: avgO3 });
         const compositeRisk = windowAqiResult.aqi;
 
-        // Prioritize windows with lower composite AQI; break ties by lower PM2.5, then longer duration
         const isBetter =
-          compositeRisk < lowestCompositeRisk ||
-          (compositeRisk === lowestCompositeRisk && avgPm < lowestAvg) ||
-          (compositeRisk === lowestCompositeRisk && avgPm === lowestAvg && (e - s) > (bestEnd - bestStart));
+          compositeRisk < cLowestComposite ||
+          (compositeRisk === cLowestComposite && avgPm < cLowestAvg) ||
+          (compositeRisk === cLowestComposite &&
+            avgPm === cLowestAvg &&
+            windowPoints[windowPoints.length - 1].hour - windowPoints[0].hour > cEnd - cStart);
 
         if (isBetter) {
-          lowestCompositeRisk = compositeRisk;
-          lowestAvg = avgPm;
-          bestStart = windowPoints[0].hour;
-          bestEnd = windowPoints[windowPoints.length - 1].hour;
-          bestOzoneAvg = avgO3;
+          found = true;
+          cLowestComposite = compositeRisk;
+          cLowestAvg = avgPm;
+          cStart = windowPoints[0].hour;
+          cEnd = windowPoints[windowPoints.length - 1].hour;
+          cBestOzone = avgO3;
         }
       }
     }
-  }
+
+    return { found, cStart, cEnd, cLowestAvg, cBestOzone };
+  };
+
+  const contiguousRes = evaluateCandidateSlices(true);
+  const chosen = contiguousRes.found ? contiguousRes : evaluateCandidateSlices(false);
+  const bestStart = chosen.cStart;
+  const bestEnd = chosen.cEnd;
+  const lowestAvg = chosen.cLowestAvg;
+  const bestOzoneAvg = chosen.cBestOzone;
 
   const avgPm25 = Math.round(lowestAvg === Infinity ? 75 : lowestAvg);
   

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { EnvironmentalTelemetry } from '../types/telemetry';
 import { CleanAirWindow, VulnerabilityProfile, ActivityType, CommuteMode, IndoorSourceType } from '../types/engines';
 import { MASK_EFFICIENCIES } from '../engines/inhaledDose';
@@ -6,6 +6,14 @@ import { UserPreferences, DEFAULT_USER_PREFERENCES } from '../types/user';
 import { getCityTelemetry, resolveLocationById } from '../services/telemetryService';
 import { calculateCleanAirWindow } from '../engines/windowSafe';
 import { FALLBACK_TELEMETRY } from '../data/staticFallback';
+import {
+  readSessionString,
+  readStorageJson,
+  readStorageString,
+  writeSessionString,
+  writeStorageJson,
+  writeStorageString,
+} from '../utils/storage';
 import { INDIA_LOCATIONS, IndiaLocation } from '../data/indiaLocations';
 
 export type NavigationTab = 'landing' | 'overview' | 'daytwin' | 'diurnal' | 'commute' | 'indoor' | 'simulator' | 'assistant' | 'exposure' | 'advisor';
@@ -89,40 +97,116 @@ interface AppContextType {
   setDayTwinSummary: (summary: string) => void;
 }
 
+const VALID_PROFILES: readonly VulnerabilityProfile[] = [
+  'pediatric',
+  'senior_respiratory',
+  'outdoor_athlete',
+  'normal_adult',
+];
+
+function sanitizeUserPreferences(raw: unknown): UserPreferences {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return DEFAULT_USER_PREFERENCES;
+  }
+  const obj = raw as Partial<UserPreferences>;
+  const profile =
+    typeof obj.vulnerabilityProfile === 'string' &&
+    VALID_PROFILES.includes(obj.vulnerabilityProfile as VulnerabilityProfile)
+      ? (obj.vulnerabilityProfile as VulnerabilityProfile)
+      : DEFAULT_USER_PREFERENCES.vulnerabilityProfile;
+  return {
+    ...DEFAULT_USER_PREFERENCES,
+    ...obj,
+    vulnerabilityProfile: profile,
+  };
+}
+
+const VALID_TABS: readonly NavigationTab[] = [
+  'landing',
+  'overview',
+  'daytwin',
+  'commute',
+  'indoor',
+  'simulator',
+  'assistant',
+  'exposure',
+  'advisor',
+];
+
+function buildUnavailableTelemetry(loc: IndiaLocation): EnvironmentalTelemetry {
+  return {
+    city: loc.name,
+    state: loc.state,
+    country: 'India',
+    current: {
+      pm25: NaN,
+      pm10: null,
+      no2: null,
+      so2: null,
+      co: null,
+      o3: null,
+      aqi: NaN,
+      aqiCategory: 'Moderate',
+      primaryPollutant: 'Unavailable',
+      aqiStandard: 'Indian CPCB NAQI',
+    },
+    weather: {
+      temperature: NaN,
+      humidity: NaN,
+      windSpeed: NaN,
+      windDirection: 0,
+      surfacePressure: NaN,
+      weatherDescription: 'Telemetry unavailable offline',
+      isThermalInversionLikely: false,
+    },
+    hourly: [],
+    metadata: {
+      provider: 'Open-Meteo (Copernicus Atmosphere Grid)',
+      stationName: `${loc.name}, ${loc.state}`,
+      latitude: loc.lat,
+      longitude: loc.lon,
+      fetchTimestamp: 'Telemetry Unavailable',
+      isLive: false,
+      isSimulated: false,
+      isUnavailable: true,
+      attribution: 'Live telemetry unavailable; no fabricated values shown.',
+    },
+  };
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [customLocation, setCustomLocation] = useState<IndiaLocation | null>(() => {
-    try {
-      const saved = localStorage.getItem('breathewise_custom_location');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [customLocation, setCustomLocation] = useState<IndiaLocation | null>(() =>
+    readStorageJson<IndiaLocation>('breathewise_custom_location')
+  );
 
   const [selectedCityId, setSelectedCityId] = useState<string>(() => {
     try {
       const qCity = new URLSearchParams(window.location.search).get('city');
       if (qCity) return qCity;
-    } catch {}
-    return localStorage.getItem('breathewise_city') || 'bengaluru-indiranagar';
+    } catch {
+      // Ignore malformed URL search params
+    }
+    return readStorageString('breathewise_city') || 'bengaluru-indiranagar';
   });
 
-  const selectedLocation = resolveLocationById(selectedCityId, customLocation);
+  const selectedLocation = useMemo(
+    () => resolveLocationById(selectedCityId, customLocation),
+    [selectedCityId, customLocation]
+  );
 
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(() => {
+    const base = sanitizeUserPreferences(readStorageJson<unknown>('breathewise_prefs'));
     try {
       const qProfile = new URLSearchParams(window.location.search).get('profile');
-      const saved = localStorage.getItem('breathewise_prefs');
-      const base = saved ? JSON.parse(saved) : DEFAULT_USER_PREFERENCES;
-      if (qProfile && ['pediatric', 'senior_respiratory', 'outdoor_athlete', 'normal_adult'].includes(qProfile)) {
+      if (qProfile && VALID_PROFILES.includes(qProfile as VulnerabilityProfile)) {
         return { ...base, vulnerabilityProfile: qProfile as VulnerabilityProfile };
       }
-      return base;
     } catch {
-      return DEFAULT_USER_PREFERENCES;
+      // Ignore malformed URL search params
     }
+    return base;
   });
 
   const [scenarioState, setScenarioState] = useState<ActiveScenarioState>(DEFAULT_SCENARIO_STATE);
@@ -143,13 +227,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
-  const [sessionApiKey, setSessionApiKeyState] = useState<string>(() => {
-    try {
-      return sessionStorage.getItem('breathewise_session_gemini_key') || '';
-    } catch {
-      return '';
-    }
-  });
+  const [sessionApiKey, setSessionApiKeyState] = useState<string>(() =>
+    readSessionString('breathewise_session_gemini_key')
+  );
 
   const [telemetry, setTelemetry] = useState<EnvironmentalTelemetry>(() => {
     return FALLBACK_TELEMETRY[selectedCityId] || FALLBACK_TELEMETRY['bengaluru-indiranagar'];
@@ -162,18 +242,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return calculateCleanAirWindow(telemetry.hourly);
   });
 
-  const setSessionApiKey = (key: string) => {
+  const setSessionApiKey = useCallback((key: string) => {
     setSessionApiKeyState(key);
-    try {
-      if (key) {
-        sessionStorage.setItem('breathewise_session_gemini_key', key);
-      } else {
-        sessionStorage.removeItem('breathewise_session_gemini_key');
-      }
-    } catch {}
-  };
-
-  const VALID_TABS: NavigationTab[] = ['landing', 'overview', 'daytwin', 'commute', 'indoor', 'simulator', 'assistant', 'exposure', 'advisor'];
+    writeSessionString('breathewise_session_gemini_key', key);
+  }, []);
 
   const [activeTab, setActiveTabState] = useState<NavigationTab>(() => {
     try {
@@ -201,12 +273,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
-  const setActiveTab = (tab: NavigationTab) => {
+  const setActiveTab = useCallback((tab: NavigationTab) => {
     setActiveTabState(tab);
     try {
       window.location.hash = tab === 'landing' ? '' : tab;
     } catch {}
-  };
+  }, []);
 
   const [isTransparencyOpen, setIsTransparencyOpen] = useState<boolean>(() => {
     try {
@@ -215,29 +287,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   });
 
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('breathewise_demo_mode') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(
+    () => readStorageString('breathewise_demo_mode') === 'true'
+  );
 
-  const toggleDemoMode = () => {
+  const toggleDemoMode = useCallback(() => {
     setIsDemoMode((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('breathewise_demo_mode', String(next));
-      } catch {}
+      writeStorageString('breathewise_demo_mode', String(next));
       return next;
     });
-  };
+  }, []);
 
   const latestRequestIdRef = useRef<number>(0);
-  const profileRef = useRef<VulnerabilityProfile>(userPreferences.vulnerabilityProfile);
-  const sessionApiKeyRef = useRef<string>(sessionApiKey);
-  profileRef.current = userPreferences.vulnerabilityProfile;
-  sessionApiKeyRef.current = sessionApiKey;
 
   const loadTelemetry = useCallback(async (loc: IndiaLocation) => {
     const requestId = ++latestRequestIdRef.current;
@@ -267,44 +329,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCleanAirWindow(calculateCleanAirWindow(fallback.hourly));
       } else {
         // Explicitly clear stale values from previous city and mark telemetry Unavailable
-        setTelemetry({
-          city: loc.name,
-          state: loc.state,
-          country: 'India',
-          current: {
-            pm25: NaN,
-            pm10: null,
-            no2: null,
-            so2: null,
-            co: null,
-            o3: null,
-            aqi: NaN,
-            aqiCategory: 'Moderate',
-            primaryPollutant: 'Unavailable',
-            aqiStandard: 'Indian CPCB NAQI',
-          },
-          weather: {
-            temperature: NaN,
-            humidity: NaN,
-            windSpeed: NaN,
-            windDirection: 0,
-            surfacePressure: NaN,
-            weatherDescription: 'Telemetry unavailable offline',
-            isThermalInversionLikely: false,
-          },
-          hourly: [],
-          metadata: {
-            provider: 'Open-Meteo (Copernicus Atmosphere Grid)',
-            stationName: `${loc.name}, ${loc.state}`,
-            latitude: loc.lat,
-            longitude: loc.lon,
-            fetchTimestamp: 'Telemetry Unavailable',
-            isLive: false,
-            isSimulated: false,
-            isUnavailable: true,
-            attribution: 'Live telemetry unavailable; no fabricated values shown.',
-          },
-        });
+        setTelemetry(buildUnavailableTelemetry(loc));
       }
     } finally {
       if (requestId === latestRequestIdRef.current) {
@@ -315,25 +340,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     loadTelemetry(selectedLocation);
-  }, [selectedLocation.id, loadTelemetry]);
+  }, [selectedLocation, loadTelemetry]);
 
-  const selectCity = (cityId: string) => {
+  const selectCity = useCallback((cityId: string) => {
     setSelectedCityId(cityId);
-    try {
-      localStorage.setItem('breathewise_city', cityId);
-    } catch {}
-  };
+    writeStorageString('breathewise_city', cityId);
+  }, []);
 
-  const selectLocation = (location: IndiaLocation) => {
+  const selectLocation = useCallback((location: IndiaLocation) => {
     setCustomLocation(location);
     setSelectedCityId(location.id);
-    try {
-      localStorage.setItem('breathewise_custom_location', JSON.stringify(location));
-      localStorage.setItem('breathewise_city', location.id);
-    } catch {}
-  };
+    writeStorageJson('breathewise_custom_location', location);
+    writeStorageString('breathewise_city', location.id);
+  }, []);
 
-  const detectCurrentLocation = async (): Promise<{ ok: boolean; error?: string }> => {
+  const detectCurrentLocation = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     if (!navigator.geolocation) {
       return { ok: false, error: 'Geolocation is not supported by your browser.' };
     }
@@ -372,64 +393,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         { enableHighAccuracy: false, timeout: 8000 }
       );
     });
-  };
+  }, [selectLocation]);
 
-  const updateProfile = (profile: VulnerabilityProfile) => {
-    const updated = { ...userPreferences, vulnerabilityProfile: profile };
-    setUserPreferences(updated);
-    try {
-      localStorage.setItem('breathewise_prefs', JSON.stringify(updated));
-    } catch {}
-  };
+  const updatePreferences = useCallback((prefs: Partial<UserPreferences>) => {
+    setUserPreferences((prev) => {
+      const updated = { ...prev, ...prefs };
+      writeStorageJson('breathewise_prefs', updated);
+      return updated;
+    });
+  }, []);
 
-  const updatePreferences = (prefs: Partial<UserPreferences>) => {
-    const updated = { ...userPreferences, ...prefs };
-    setUserPreferences(updated);
-    try {
-      localStorage.setItem('breathewise_prefs', JSON.stringify(updated));
-    } catch {}
-  };
+  const updateProfile = useCallback(
+    (profile: VulnerabilityProfile) => {
+      updatePreferences({ vulnerabilityProfile: profile });
+    },
+    [updatePreferences]
+  );
 
-  const refreshData = async () => {
+  const refreshData = useCallback(async () => {
     await loadTelemetry(selectedLocation);
-  };
+  }, [loadTelemetry, selectedLocation]);
+
+  const askAiWithPrompt = useCallback(
+    (prompt: string) => {
+      setPendingAiPrompt(prompt);
+      setActiveTab('advisor');
+    },
+    [setActiveTab]
+  );
+
+  const contextValue = useMemo<AppContextType>(
+    () => ({
+      selectedCityId,
+      selectedLocation,
+      telemetry,
+      isLoadingTelemetry,
+      telemetryError,
+      cleanAirWindow,
+      userPreferences,
+      activeTab,
+      isTransparencyOpen,
+      sessionApiKey,
+      setSessionApiKey,
+      isDemoMode,
+      toggleDemoMode,
+      selectCity,
+      selectLocation,
+      detectCurrentLocation,
+      updateProfile,
+      updatePreferences,
+      setActiveTab,
+      setIsTransparencyOpen,
+      refreshData,
+      scenarioState,
+      updateScenario,
+      pendingAiPrompt,
+      askAiWithPrompt,
+      clearPendingAiPrompt,
+      dayTwinSummary,
+      setDayTwinSummary,
+    }),
+    [
+      selectedCityId,
+      selectedLocation,
+      telemetry,
+      isLoadingTelemetry,
+      telemetryError,
+      cleanAirWindow,
+      userPreferences,
+      activeTab,
+      isTransparencyOpen,
+      sessionApiKey,
+      setSessionApiKey,
+      isDemoMode,
+      toggleDemoMode,
+      selectCity,
+      selectLocation,
+      detectCurrentLocation,
+      updateProfile,
+      updatePreferences,
+      setActiveTab,
+      refreshData,
+      scenarioState,
+      updateScenario,
+      pendingAiPrompt,
+      askAiWithPrompt,
+      clearPendingAiPrompt,
+      dayTwinSummary,
+    ]
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        selectedCityId,
-        selectedLocation,
-        telemetry,
-        isLoadingTelemetry,
-        telemetryError,
-        cleanAirWindow,
-        userPreferences,
-        activeTab,
-        isTransparencyOpen,
-        sessionApiKey,
-        setSessionApiKey,
-        isDemoMode,
-        toggleDemoMode,
-        selectCity,
-        selectLocation,
-        detectCurrentLocation,
-        updateProfile,
-        updatePreferences,
-        setActiveTab,
-        setIsTransparencyOpen,
-        refreshData,
-        scenarioState,
-        updateScenario,
-        pendingAiPrompt,
-        askAiWithPrompt: (prompt: string) => {
-          setPendingAiPrompt(prompt);
-          setActiveTab('advisor');
-        },
-        clearPendingAiPrompt,
-        dayTwinSummary,
-        setDayTwinSummary,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );
