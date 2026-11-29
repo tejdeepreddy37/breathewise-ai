@@ -19,6 +19,7 @@ const ALLOWED_ORIGINS = [
 
 const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 const MAX_BODY_BYTES = 32 * 1024;
+const MAX_OUTPUT_TOKENS = 700;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const UPSTREAM_TIMEOUT_MS = 12_000;
@@ -118,13 +119,22 @@ export default {
       return jsonResponse({ error: 'Invalid JSON payload' }, 400, headers);
     }
 
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return jsonResponse({ error: 'Request body must be a JSON object' }, 400, headers);
+    }
+
     const question = typeof payload?.question === 'string' ? payload.question.trim() : '';
     const systemInstruction = typeof payload?.systemInstruction === 'string' ? payload.systemInstruction.trim() : '';
     const history = Array.isArray(payload?.history) ? payload.history.slice(-6) : [];
+    const envModel = typeof env?.GEMINI_MODEL === 'string' && ALLOWED_MODELS.includes(env.GEMINI_MODEL) ? env.GEMINI_MODEL : null;
     const requestedModels = Array.isArray(payload?.models)
       ? payload.models.filter((m) => typeof m === 'string' && ALLOWED_MODELS.includes(m))
       : [];
-    const modelsToTry = requestedModels.length > 0 ? requestedModels : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const modelsToTry = envModel
+      ? [envModel, ...requestedModels.filter((m) => m !== envModel)]
+      : requestedModels.length > 0
+      ? requestedModels
+      : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
     if (!question || question.length > 1500) {
       return jsonResponse({ error: 'Question must be 1–1500 characters' }, 400, headers);
@@ -155,6 +165,10 @@ export default {
             body: JSON.stringify({
               ...(systemInstruction ? { system_instruction: { parts: [{ text: systemInstruction }] } } : {}),
               contents,
+              generationConfig: {
+                maxOutputTokens: MAX_OUTPUT_TOKENS,
+                temperature: 0.4,
+              },
             }),
             signal: controller.signal,
           }

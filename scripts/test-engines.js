@@ -1318,6 +1318,98 @@ async function runRealModuleTests() {
         delhiRob.categorySummary.combined.total === 1,
       'Robustness exposes magnitude (5), shape (3), and combined (1) category breakdown'
     );
+
+    console.log('\n--- 32. Testing Serverless Gemini Proxy Security, Validation & Limits ---');
+    const workerMod = await import(path.resolve('proxy/worker.js'));
+    const worker = workerMod.default;
+    const validOrigin = 'https://tejdeepreddy37.github.io';
+
+    const badOriginRes = await worker.fetch(
+      new Request('https://proxy.example/', { method: 'POST', headers: { Origin: 'https://evil.example' } }),
+      { GEMINI_API_KEY: 'test-secret' }
+    );
+    assert(badOriginRes.status === 403, 'Proxy rejects disallowed Origin with 403');
+
+    const badMethodRes = await worker.fetch(
+      new Request('https://proxy.example/', { method: 'GET', headers: { Origin: validOrigin } }),
+      { GEMINI_API_KEY: 'test-secret' }
+    );
+    assert(badMethodRes.status === 405, 'Proxy rejects GET with 405');
+
+    const noKeyRes = await worker.fetch(
+      new Request('https://proxy.example/', {
+        method: 'POST',
+        headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'Hello' }),
+      }),
+      {}
+    );
+    assert(noKeyRes.status === 503, 'Proxy returns 503 when GEMINI_API_KEY secret is unconfigured');
+
+    const badJsonRes = await worker.fetch(
+      new Request('https://proxy.example/', {
+        method: 'POST',
+        headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
+        body: '{invalid-json',
+      }),
+      { GEMINI_API_KEY: 'test-secret' }
+    );
+    assert(badJsonRes.status === 400, 'Proxy rejects malformed JSON with 400');
+
+    const oversizedRes = await worker.fetch(
+      new Request('https://proxy.example/', {
+        method: 'POST',
+        headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'x'.repeat(33000) }),
+      }),
+      { GEMINI_API_KEY: 'test-secret' }
+    );
+    assert(oversizedRes.status === 413, 'Proxy rejects oversized (>32 KB) payload with 413');
+
+    let capturedUpstreamBody = null;
+    let capturedUpstreamHeaders = null;
+    globalThis.fetch = async (_url, opts) => {
+      capturedUpstreamHeaders = opts.headers;
+      capturedUpstreamBody = JSON.parse(opts.body);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'Live proxy verified answer.' }] } }],
+        }),
+      };
+    };
+    const okProxyRes = await worker.fetch(
+      new Request('https://proxy.example/', {
+        method: 'POST',
+        headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'What is today PM2.5?', systemInstruction: 'Be concise.' }),
+      }),
+      { GEMINI_API_KEY: 'test-secret', GEMINI_MODEL: 'gemini-3.8-flash' }
+    );
+    const okProxyJson = await okProxyRes.json();
+    assert(
+      okProxyRes.status === 200 &&
+        okProxyJson.text === 'Live proxy verified answer.' &&
+        okProxyJson.model === 'gemini-3.8-flash' &&
+        capturedUpstreamHeaders['x-goog-api-key'] === 'test-secret' &&
+        capturedUpstreamBody.generationConfig.maxOutputTokens === 700,
+      'Proxy enforces maxOutputTokens=700, server-side GEMINI_MODEL, and x-goog-api-key header'
+    );
+
+    globalThis.fetch = async () => ({ ok: false, status: 500 });
+    const upstreamErrRes = await worker.fetch(
+      new Request('https://proxy.example/', {
+        method: 'POST',
+        headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: 'What is today PM2.5?' }),
+      }),
+      { GEMINI_API_KEY: 'test-secret' }
+    );
+    const upstreamErrJson = await upstreamErrRes.json();
+    assert(
+      upstreamErrRes.status === 502 && !JSON.stringify(upstreamErrJson).includes('test-secret'),
+      'Proxy returns safe 502 on upstream failure without leaking credentials'
+    );
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });
