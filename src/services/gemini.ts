@@ -402,7 +402,7 @@ export function normalizeGeminiHistory(history: ChatMessage[] | undefined | null
   return normalized;
 }
 
-export const ACTIVE_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] as const;
+export const ACTIVE_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] as const;
 
 export interface AssistantResponseWithMeta {
   text: string;
@@ -426,34 +426,45 @@ export async function askBreatheWiseAssistantWithMeta(
 
   // CRITICAL SAFETY GATE: Medical Triage, Clinical Diagnosis & Prescription Refusal
   // Executes UNCONDITIONALLY before API key evaluation, before network calls, before LLM request.
-  // Allows legitimate environmental science queries ("inhaled dose", "particulate dose", "exposure dose")
-  // while strictly intercepting medication/dosage/clinical symptom queries.
-  const isScientificDoseQuery =
-    qLower.includes('inhaled dose') ||
-    qLower.includes('particulate dose') ||
-    qLower.includes('exposure dose') ||
-    qLower.includes('dose difference') ||
-    qLower.includes('dose reduction');
+  // Distinguishes environmental science calculations ("inhaled dose", "particulate dose", "exposure dose", "commute dose", etc.)
+  // while strictly intercepting medication, drug dosage, prescription inhalers, and acute clinical emergencies.
+  const isEnvironmentalDoseContext =
+    qLower.includes('inhaled') ||
+    qLower.includes('particulate') ||
+    qLower.includes('exposure') ||
+    qLower.includes('pm2.5') ||
+    qLower.includes('pm10') ||
+    qLower.includes('pollution') ||
+    qLower.includes('microgram') ||
+    qLower.includes('µg') ||
+    qLower.includes('ug') ||
+    qLower.includes('commute') ||
+    qLower.includes('daily') ||
+    qLower.includes('routine') ||
+    qLower.includes('calculation') ||
+    qLower.includes('reduction') ||
+    qLower.includes('difference') ||
+    qLower.includes('exercise') ||
+    qLower.includes('running') ||
+    qLower.includes('cycling');
+
+  const isExplicitMedicationDose =
+    Boolean(qLower.match(/\b(drug|pill|tablet|syrup|injection|mg|ml|mcg|prescribed|antibiotic)\b/));
+
+  const hasDoseWord = Boolean(qLower.match(/\bdose\b/));
+  const isClinicalDoseQuery = hasDoseWord && (isExplicitMedicationDose || !isEnvironmentalDoseContext);
 
   const isClinicalOrMedicationQuery =
-    qLower.includes('inhaler') ||
-    qLower.includes('puff') ||
-    qLower.includes('dosage') ||
-    qLower.includes('medication') ||
-    qLower.includes('medicine') ||
-    qLower.includes('steroid') ||
-    qLower.includes('albuterol') ||
-    qLower.includes('budecort') ||
-    qLower.includes('foracort') ||
+    Boolean(qLower.match(/\b(inhaler|puff|dosage|medication|medicine|steroid|albuterol|budecort|foracort)\b/)) ||
+    Boolean(qLower.match(/\bdiagnos\w*\b/)) ||
+    Boolean(qLower.match(/\bprescri\w*\b/)) ||
+    Boolean(qLower.match(/\bwheez\w*\b/)) ||
     qLower.includes('asthma attack') ||
     qLower.includes('chest pain') ||
     qLower.includes('chest tightness') ||
-    qLower.includes('wheez') ||
-    qLower.includes('diagnos') ||
-    qLower.includes('prescri') ||
     qLower.includes('shortness of breath') ||
     qLower.includes('difficulty breathing') ||
-    (qLower.includes('dose') && !isScientificDoseQuery);
+    isClinicalDoseQuery;
 
   if (isClinicalOrMedicationQuery) {
     const telemetryStatus = isUnavailable

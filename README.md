@@ -7,8 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
-[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-3.8%20Flash-orange?style=flat-square&logo=google)](https://ai.google.dev/gemini-api/docs/models)
-[![Tests](https://img.shields.io/badge/Tests-311%20Passed%2C%200%20Failed-brightgreen?style=flat-square)](scripts/test-engines.js)
+[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-2.5%20Flash%20%28Hosted%20Proxy%29-orange?style=flat-square&logo=google)](https://ai.google.dev/gemini-api/docs/models)
+[![Tests](https://img.shields.io/badge/Tests-331%20Passed%2C%200%20Failed-brightgreen?style=flat-square)](scripts/test-engines.js)
 
 **Live App:** [https://tejdeepreddy37.github.io/breathewise-ai/](https://tejdeepreddy37.github.io/breathewise-ai/)  
 **Repository:** [https://github.com/tejdeepreddy37/breathewise-ai](https://github.com/tejdeepreddy37/breathewise-ai)
@@ -24,7 +24,7 @@ Legacy air quality apps stop at raw numbers (*"AQI is 124 — Moderate"*), while
 3. *"If I cook or burn incense indoors, should I open windows or run my HEPA purifier—and what happens to modeled indoor $\text{PM}_{2.5}$?"*
 4. *"For a specific activity, duration, and mask (e.g., N95), how much particulate mass actually enters my airways?"*
 
-**BreatheWise AI** bridges this **Actionability Chasm**. It is an **exposure-aware decision intelligence application** combining live atmospheric model telemetry, official Indian CPCB NAQI standards, deterministic environmental physics engines, 9-scenario robustness stress-testing, shape-based decision-flip analysis, bounded observation anchoring, and a grounded Google Gemini 3.8 Flash AI Advisor with an unconditional clinical triage guard.
+**BreatheWise AI** bridges this **Actionability Chasm**. It is an **exposure-aware decision intelligence application** combining live atmospheric model telemetry, official Indian CPCB NAQI standards, deterministic environmental physics engines, 9-scenario robustness stress-testing, shape-based decision-flip analysis, bounded observation anchoring, and a grounded Google Gemini 2.5 Flash AI Advisor (served via production Cloudflare Worker proxy with deterministic offline fallback) with an unconditional clinical triage guard.
 
 ---
 
@@ -56,7 +56,7 @@ Legacy air quality apps stop at raw numbers (*"AQI is 124 — Moderate"*), while
 4. **Commute (`CommuteSimulator.tsx`):** Location-aware Origin → Destination corridor selector with draft-vs-committed analysis (`Analyze Commute →`) comparing road modes vs. Rapid AC Metro for inhaled $\text{PM}_{2.5}$ ($\mu\text{g}$) and $\text{CO}_2$ savings ($\text{kg}$).
 5. **Indoor (`IndoorCoachView.tsx`):** Single-zone steady-state mass-balance model (`indoorCoach.ts`) with outdoor smog/ozone ventilation safety ceilings ($\text{PM}_{2.5} > 60\,\mu\text{g/m}^3$ or $\text{O}_3 > 100\,\mu\text{g/m}^3$).
 6. **Exposure (`WhatIfSimulator.tsx`):** Physiological What-If Sandbox (`inhaledDose.ts`) computing gross inhaled $\text{PM}_{2.5}$ mass across US EPA minute ventilation rates ($V_E$) and NIOSH mask tiers.
-7. **AI Advisor (`AiAssistantWorkspace.tsx` + `gemini.ts`):** Grounded assistant powered by **Google Gemini 3.8 Flash** (with `gemini-3.5-flash-lite` fallback and optional session-only key) plus a structured deterministic offline engine, grounded in live telemetry, `dayTwinSummary`, and an unconditional **Clinical Triage Guard**.
+7. **AI Advisor (`AiAssistantWorkspace.tsx` + `gemini.ts`):** Grounded assistant powered by **Google Gemini 2.5 Flash** (via hosted Cloudflare Worker proxy, optional session-only key fallback, and deterministic rule-based offline engine), grounded in live telemetry, `dayTwinSummary`, and an unconditional **Clinical Triage Guard**.
 
 ### Cross-Cutting Intelligence Controls
 * **State → District → City Location Picker (`IndiaLocationPicker.tsx`):** Covers all **36 Indian States & Union Territories** plus custom coordinate search.
@@ -83,7 +83,7 @@ flowchart LR
     A["Open-Meteo Air Quality & Weather<br/>(CAMS Global 0.4° / ~45 km Grid)"] --> B["telemetryService.ts<br/>(15-min LocalStorage TTL Cache)"]
     B --> C["Deterministic Physics Tier<br/>(CPCB NAQI • WindowSafe • Dose • Indoor • Commute • Day Twin)"]
     C --> D["7 Workspaces<br/>(Landing • Overview • Day Twin • Commute • Indoor • Exposure • AI Advisor)"]
-    C --> E["Grounded AI Tier<br/>(Gemini 3.8 Flash + Clinical Triage Guard + Offline Fallback)"]
+    C --> E["Grounded AI Tier<br/>(Gemini 2.5 Flash Hosted Proxy + Clinical Triage Guard + Offline Fallback)"]
     E --> D
 ```
 
@@ -102,8 +102,8 @@ flowchart LR
 | **Frontend** | React `18.3.1`, TypeScript `5.6.3`, Vite `5.4.11` |
 | **Styling** | Tailwind CSS `3.4.15`, `clsx`, `tailwind-merge` |
 | **3D & Visualization** | Three.js `0.187.0` (3D Earth Globe), Recharts `2.13.3` (24h Trend & Exposure Charts), Lucide React `0.460.0` |
-| **Generative AI** | `@google/generative-ai` (`0.21.0`) targeting `gemini-3.8-flash` / `gemini-3.5-flash-lite` + deterministic fallback |
-| **Testing** | Node.js test harness (`scripts/test-engines.js` — **311 Passed, 0 Failed**) |
+| **Generative AI** | Google Gemini 2.5 Flash via production Cloudflare Worker proxy (`proxy/worker.js`) with zero-key client access, `@google/generative-ai` fallback, and deterministic offline engine |
+| **Testing** | Node.js test harness (`scripts/test-engines.js` — **331 Passed, 0 Failed**) |
 
 ---
 
@@ -132,13 +132,19 @@ npm run build
 npm run preview -- --port 4178 --strictPort --host 127.0.0.1
 ```
 
-### Optional Gemini API Key Configuration
-BreatheWise AI works **out-of-the-box with zero API keys** using its deterministic physics and rule-based advisor engine. To enable live **Google Gemini 3.8 Flash** synthesis:
-* **Option A (In-App Session Key):** Open **AI Advisor**, click the settings icon on the left side of the message bar, and paste your Google AI Studio key. It is stored only in `sessionStorage` and cleared when the browser tab closes.
-* **Option B (Local `.env.local`):** Copy `.env.example` to `.env.local` and set:
-  ```env
-  VITE_GEMINI_API_KEY=your_gemini_api_key_here
-  ```
+### AI Advisor Architecture & Zero-Config Access
+BreatheWise AI provides **zero-configuration AI intelligence out-of-the-box**:
+1. **Priority 1 (Hosted Gemini Service):** The production deployment connects to the hosted Cloudflare Worker proxy (`VITE_GEMINI_PROXY_URL`), serving **Google Gemini 2.5 Flash** with zero client API keys and secure server-side key storage.
+2. **Priority 2 (Optional In-App Session Key):** Users can optionally provide a personal Google AI Studio key via the in-app settings icon, stored only in transient browser `sessionStorage`.
+3. **Priority 3 (Honest Deterministic Engine):** If network or proxy is unreachable, the advisor deterministically generates grounded environmental physics explanations with honest source labeling (`Engine response — AI unavailable`).
+
+### Local Proxy Configuration (Optional for Local Dev)
+To test the hosted proxy locally:
+```bash
+cd proxy
+npx wrangler dev --port 8787
+```
+And add `VITE_GEMINI_PROXY_URL=http://localhost:8787` to your `.env.local`.
 
 ---
 

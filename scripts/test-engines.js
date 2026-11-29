@@ -1151,15 +1151,35 @@ async function runRealModuleTests() {
     assert(unavailDayTwin.hasValidData === false && unavailDayTwin.exposureSavedUg === 0, 'Unavailable telemetry prevents fabricated Day Twin optimization');
 
     console.log('\n--- 27. Testing Clinical Triage False-Positive Fix & Active Gemini Model Ladder ---');
-    const sciDoseReply = await mod.askBreatheWiseAssistant(
-      'Explain my inhaled dose and exposure dose difference for Metro vs Car',
-      [],
-      testTelemetry,
-      testWindow,
-      'normal_adult',
-      ''
-    );
-    assert(!sciDoseReply.includes('Medical & Clinical Triage Notice'), 'Scientific inhaled dose query is NOT falsely blocked by clinical triage');
+    const falsePositiveQueries = [
+      'What is my estimated inhaled dose during this commute?',
+      'How can I reduce my PM2.5 exposure?',
+      'When is the safest time for outdoor exercise?',
+      'Explain the exposure difference between metro and motorcycle.',
+      'What does my calculated inhaled mass mean?',
+      'What is the cumulative particulate dose today?',
+      'How does inhaled dose change with a mask?',
+      'What breathing rate did the model use for running?',
+      'Does breathing faster during cycling increase exposure?',
+      'What is my PM2.5 dose calculation?',
+    ];
+
+    for (const q of falsePositiveQueries) {
+      const resp = await mod.askBreatheWiseAssistant(q, [], testTelemetry, testWindow, 'normal_adult', '');
+      assert(!resp.includes('Medical & Clinical Triage Notice'), `Query "${q}" is NOT falsely blocked by clinical triage`);
+    }
+
+    const trueClinicalQueries = [
+      'What dose of budecort should I take?',
+      'I have severe chest tightness and asthma attack',
+      'Should I increase my inhaler dosage?',
+      'Diagnose my shortness of breath',
+    ];
+
+    for (const q of trueClinicalQueries) {
+      const resp = await mod.askBreatheWiseAssistant(q, [], testTelemetry, testWindow, 'normal_adult', '');
+      assert(resp.includes('Medical & Clinical Triage Notice'), `Clinical query "${q}" is properly intercepted`);
+    }
 
     const seenModels = [];
     const ladderReply = await mod.askBreatheWiseAssistant(
@@ -1175,7 +1195,7 @@ async function runRealModuleTests() {
         return {
           startChat: () => ({
             sendMessage: async () => {
-              if (modelId === 'gemini-3.8-flash') {
+              if (modelId === 'gemini-2.5-flash') {
                 throw new Error('Model temporarily unavailable');
               }
               return { response: { text: () => `LIVE_LADDER_OK (${modelId})` } };
@@ -1185,8 +1205,8 @@ async function runRealModuleTests() {
       }
     );
     assert(
-      seenModels[0] === 'gemini-3.8-flash' && seenModels[1] === 'gemini-3.5-flash-lite' && ladderReply.includes('LIVE_LADDER_OK (gemini-3.5-flash-lite)'),
-      'Gemini model ladder falls back from gemini-3.8-flash to gemini-3.5-flash-lite cleanly'
+      seenModels[0] === 'gemini-2.5-flash' && seenModels[1] === 'gemini-2.5-flash-lite' && ladderReply.includes('LIVE_LADDER_OK (gemini-2.5-flash-lite)'),
+      'Gemini model ladder falls back from gemini-2.5-flash to gemini-2.5-flash-lite cleanly'
     );
 
     console.log('\n--- 28. Testing Robustness Engine (9 Scenarios, Deduplication, Classification & Tolerances) ---');
@@ -1384,16 +1404,17 @@ async function runRealModuleTests() {
         headers: { Origin: validOrigin, 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: 'What is today PM2.5?', systemInstruction: 'Be concise.' }),
       }),
-      { GEMINI_API_KEY: 'test-secret', GEMINI_MODEL: 'gemini-3.8-flash' }
+      { GEMINI_API_KEY: 'test-secret', GEMINI_MODEL: 'gemini-2.5-flash' }
     );
     const okProxyJson = await okProxyRes.json();
     assert(
       okProxyRes.status === 200 &&
         okProxyJson.text === 'Live proxy verified answer.' &&
-        okProxyJson.model === 'gemini-3.8-flash' &&
+        okProxyJson.model === 'gemini-2.5-flash' &&
         capturedUpstreamHeaders['x-goog-api-key'] === 'test-secret' &&
-        capturedUpstreamBody.generationConfig.maxOutputTokens === 800,
-      'Proxy enforces maxOutputTokens=800, server-side GEMINI_MODEL, and x-goog-api-key header'
+        capturedUpstreamBody.generationConfig.maxOutputTokens === 800 &&
+        capturedUpstreamBody.system_instruction.parts[0].text.includes('Domain Constraint: You are the BreatheWise AI'),
+      'Proxy enforces maxOutputTokens=800, server-side GEMINI_MODEL, domain constraint, and x-goog-api-key header'
     );
 
     globalThis.fetch = async () => ({ ok: false, status: 500 });

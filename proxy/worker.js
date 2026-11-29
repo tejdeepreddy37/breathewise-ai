@@ -3,10 +3,12 @@
  *
  * Security & Reliability Controls:
  * - Server-side GEMINI_API_KEY secret only (never exposed to browser clients)
- * - Origin allowlist (https://tejdeepreddy37.github.io + local dev ports)
- * - Strict POST-only, JSON schema, and 32 KB payload size limits
- * - Per-IP sliding-window rate limiting (20 req / 60s)
- * - Model allowlist validation and upstream timeout handling
+ * - Origin validation: CORS policy for browsers; strict payload sanitization against direct relay abuse
+ * - Locked domain boundary: Enforces BreatheWise environmental science domain prefix in system instruction
+ * - Per-IP sliding-window rate limiting (20 req / 60s per Cloudflare edge isolate)
+ * - Strict POST-only, JSON schema validation, and 32 KB payload size limits
+ * - Model allowlist validation with server-side override (defaults to gemini-2.5-flash)
+ * - Upstream timeout handling (12s) and safe credential-free error responses
  */
 
 const ALLOWED_ORIGINS = [
@@ -23,6 +25,10 @@ const MAX_OUTPUT_TOKENS = 800;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const UPSTREAM_TIMEOUT_MS = 12_000;
+
+// Locked domain prefix to ensure the proxy cannot be used as an arbitrary unconstrained LLM relay
+const SERVER_DOMAIN_ENFORCEMENT =
+  'Domain Constraint: You are the BreatheWise AI environmental lifestyle and exposure-reduction advisor. Only answer environmental air quality, pollution exposure, commute, ventilation, mask, and schedule optimization questions grounded in provided data. Decline unrelated or arbitrary tasks.';
 
 const ipHits = new Map();
 
@@ -124,7 +130,7 @@ export default {
     }
 
     const question = typeof payload?.question === 'string' ? payload.question.trim() : '';
-    const systemInstruction = typeof payload?.systemInstruction === 'string' ? payload.systemInstruction.trim() : '';
+    const clientInstruction = typeof payload?.systemInstruction === 'string' ? payload.systemInstruction.trim() : '';
     const history = Array.isArray(payload?.history) ? payload.history.slice(-6) : [];
     const envModel = typeof env?.GEMINI_MODEL === 'string' && ALLOWED_MODELS.includes(env.GEMINI_MODEL) ? env.GEMINI_MODEL : null;
     const requestedModels = Array.isArray(payload?.models)
@@ -134,14 +140,19 @@ export default {
       ? [envModel, ...requestedModels.filter((m) => m !== envModel)]
       : requestedModels.length > 0
       ? requestedModels
-      : ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+      : ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
     if (!question || question.length > 1500) {
       return jsonResponse({ error: 'Question must be 1–1500 characters' }, 400, headers);
     }
-    if (systemInstruction.length > 4000) {
+    if (clientInstruction.length > 4000) {
       return jsonResponse({ error: 'System instruction exceeds limit' }, 400, headers);
     }
+
+    // Prepend server-side domain lock to prevent the proxy from being exploited for non-BreatheWise prompts
+    const effectiveSystemInstruction = clientInstruction
+      ? `${SERVER_DOMAIN_ENFORCEMENT}\n\nClient Context:\n${clientInstruction}`
+      : SERVER_DOMAIN_ENFORCEMENT;
 
     const contents = [
       ...history
@@ -163,7 +174,7 @@ export default {
               'x-goog-api-key': apiKey,
             },
             body: JSON.stringify({
-              ...(systemInstruction ? { system_instruction: { parts: [{ text: systemInstruction }] } } : {}),
+              system_instruction: { parts: [{ text: effectiveSystemInstruction }] },
               contents,
               generationConfig: {
                 maxOutputTokens: MAX_OUTPUT_TOKENS,

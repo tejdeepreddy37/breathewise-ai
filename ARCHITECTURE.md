@@ -33,7 +33,7 @@ graph TB
 
     subgraph Grounded AI Tier [4. Context-Grounded Generative AI Tier]
         D1 & D2 & D4 & S2 & S3 --> G1["gemini.ts Orchestrator"]
-        G1 -->|Hosted Proxy / Session Key| G2["Google Gemini 3.8 Flash / 3.5 Flash-Lite<br/>(Labeled Source + Fallback)"]
+        G1 -->|Cloudflare Worker Proxy / Session Key| G2["Google Gemini 2.5 Flash / 2.5 Flash-Lite<br/>(Labeled Source + Fallback)"]
         G1 -->|AI Unavailable| G3["Deterministic Living Plan & Physics Fallback<br/>(Zero-Lag Fallback)"]
     end
 
@@ -133,9 +133,12 @@ graph TB
 * **Grounded Prompting Architecture:**
   * Injects exact numeric telemetry ($\text{PM}_{2.5}$, CPCB NAQI, temperature, wind, diurnal window hours).
   * Strict system instruction: AI cannot override physical safety ceilings (cannot tell user to open windows when $\text{PM}_{2.5} > 60\,\mu\text{g/m}^3$; cannot recommend outdoor running when $\text{PM}_{2.5} > 120\,\mu\text{g/m}^3$).
-* **Clinical Triage Guard (Intent 0):** Intercepts clinical medication keywords (`inhaler`, `puff`, `dose`, `steroid`, `albuterol`, `chest pain`, `shortness of breath`, `prescribe`). Immediately triggers an ethical non-clinical refusal statement directing users to emergency care or their licensed physician.
-* **Deterministic Fallback:** If no Gemini API key is supplied or network requests fail, a 100% deterministic rule-based router synthesizes identical structured routines and intent answers with zero user-visible degradation.
-* **Security & Key Management:** Keys entered via the UI modal are stored exclusively in volatile React component state and are never written to `localStorage` or transmitted to any third party other than Google's Gemini endpoint.
+* **Clinical Triage Guard (Intent 0):** Intercepts clinical medication keywords (`inhaler`, `puff`, `dosage`, `steroid`, `albuterol`, `chest pain`, `shortness of breath`, `prescribe`). Accurately distinguishes environmental science queries (`inhaled dose`, `particulate dose`, `exposure dose`) from clinical requests and directs clinical inquiries to emergency care or licensed physicians.
+* **Deterministic Fallback & 3-Tier AI:** 
+  1. Priority 1: Cloudflare Worker proxy serving Google Gemini 2.5 Flash (`VITE_GEMINI_PROXY_URL`) with server-side secrets.
+  2. Priority 2: In-app session-only Google AI Studio key (`sessionStorage`).
+  3. Priority 3: 100% deterministic rule-based router synthesizing grounded environmental physics explanations with honest source labeling.
+* **Security & Key Management:** Server-side secrets are stored exclusively in Cloudflare Worker environment variables. Transient client session keys are stored only in volatile browser `sessionStorage` and never bundled or exposed.
 
 ---
 
@@ -149,5 +152,5 @@ graph TB
 | **Purifier Runtime** | TypeScript Engine (`indoorCoach.ts`) | First-order decay equations must be mathematically exact. |
 | **Ventilation Blocking** | TypeScript Engine (`indoorCoach.ts`) | Life-safety ceiling must not be overridable by prompt injection. |
 | **Medical Refusal** | Deterministic Regex Guard (`gemini.ts`) | Medical liability cannot rely on LLM alignment alone. |
-| **Narrative Synthesis** | Google Gemini 1.5 Flash (`gemini.ts`) | Natural, empathetic, personalized daily guidance. |
+| **Narrative Synthesis** | Google Gemini 2.5 Flash (`gemini.ts` + Cloudflare Worker proxy) | Natural, empathetic, personalized daily guidance. |
 | **UI Presentation** | React 18 Components | Modern, responsive, accessible consumer experience. |
